@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookMarked, Plus, School } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
-import { ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
+import { ErrorAlert, TableSkeleton, useToast } from '../../components/feedback';
+import { DataTable, EmptyState, Field, SectionCard } from '../../components/ui';
+import { subjectTone } from '../../lib/tone';
 import { useClasses, useSubjects } from '../academic/queries';
 
 export function useAdminUsers() {
   return useQuery({ queryKey: ['admin-users'], queryFn: () => unwrap(api.GET('/api/admin/users')) });
 }
 
-function HomeroomSelect({ classId, current }: { classId: string; current: string | null }) {
+function HomeroomSelect({ classId, className, current }: { classId: string; className: string; current: string | null }) {
   const queryClient = useQueryClient();
   const users = useAdminUsers();
   const candidates = users.data?.filter((u) => u.isActive && u.roles.includes('homeroom_teacher')) ?? [];
@@ -23,7 +26,7 @@ function HomeroomSelect({ classId, current }: { classId: string; current: string
 
   return (
     <>
-      <select className="select select-sm w-full min-w-44" aria-label="Wali kelas" value={currentId} disabled={set.isPending} onChange={(e) => set.mutate(e.target.value)}>
+      <select className="select w-full min-w-48" aria-label={`Wali kelas ${className}`} value={currentId} disabled={set.isPending} onChange={(e) => set.mutate(e.target.value)}>
         <option value="">Belum ada</option>
         {candidates.map((u) => (
           <option key={u.id} value={u.id}>
@@ -31,7 +34,7 @@ function HomeroomSelect({ classId, current }: { classId: string; current: string
           </option>
         ))}
       </select>
-      {set.error && <p className="text-error text-xs">{set.error.message}</p>}
+      {set.error && <p className="text-error mt-1 text-sm">{set.error.message}</p>}
     </>
   );
 }
@@ -56,23 +59,26 @@ function ClassForm({ onDone }: { onDone: (message: string) => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="card bg-base-100 shadow-sm">
-      <div className="card-body gap-2">
-        <h2 className="card-title text-lg">Tambah kelas</h2>
-        <input className="input w-full" placeholder="Nama kelas, contoh: Kelas 3A" aria-label="Nama kelas" maxLength={50} value={name} onChange={(e) => setName(e.target.value)} required />
-        <select className="select w-full" aria-label="Tingkat" value={gradeLevel} onChange={(e) => setGradeLevel(Number(e.target.value))}>
-          {[1, 2, 3, 4, 5, 6].map((g) => (
-            <option key={g} value={g}>
-              Tingkat {g}
-            </option>
-          ))}
-        </select>
+    <SectionCard as="form" onSubmit={submit} title="Tambah kelas" icon={Plus}>
+      <div className="flex flex-col gap-4">
+        <Field label="Nama kelas">
+          <input className="input w-full" placeholder="Contoh: Kelas 3A" aria-label="Nama kelas" maxLength={50} value={name} onChange={(e) => setName(e.target.value)} required />
+        </Field>
+        <Field label="Tingkat">
+          <select className="select w-full" aria-label="Tingkat" value={gradeLevel} onChange={(e) => setGradeLevel(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5, 6].map((g) => (
+              <option key={g} value={g}>
+                Tingkat {g}
+              </option>
+            ))}
+          </select>
+        </Field>
         {create.error && <ErrorAlert error={create.error} />}
-        <button className="btn btn-primary" disabled={create.isPending}>
+        <button className="btn btn-primary self-start" disabled={create.isPending}>
           Simpan kelas
         </button>
       </div>
-    </form>
+    </SectionCard>
   );
 }
 
@@ -96,59 +102,78 @@ function SubjectForm({ onDone }: { onDone: (message: string) => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="card bg-base-100 shadow-sm">
-      <div className="card-body gap-2">
-        <h2 className="card-title text-lg">Mata pelajaran</h2>
-        <div className="flex flex-wrap gap-1">
+    <SectionCard as="form" onSubmit={submit} title="Mata pelajaran" description={subjects.data ? `${subjects.data.length} mata pelajaran` : undefined} icon={BookMarked}>
+      <div className="flex flex-col gap-4">
+        <ul className="flex flex-wrap gap-2">
           {subjects.data?.map((s) => (
-            <span key={s.id} className="badge badge-ghost">
+            <li key={s.id} className={`badge badge-lg border-0 font-medium ${subjectTone(s.name).soft}`}>
               {s.name}
-            </span>
+            </li>
           ))}
-        </div>
-        <input className="input w-full" placeholder="Nama mata pelajaran" aria-label="Nama mata pelajaran" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} required />
+        </ul>
+        <Field label="Mata pelajaran baru">
+          <div className="join w-full">
+            <input className="input join-item w-full" placeholder="Contoh: Seni Budaya" aria-label="Nama mata pelajaran" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} required />
+            <button className="btn btn-primary join-item" disabled={create.isPending}>
+              Tambah
+            </button>
+          </div>
+        </Field>
         {create.error && <ErrorAlert error={create.error} />}
-        <button className="btn btn-primary" disabled={create.isPending}>
-          Tambah
-        </button>
       </div>
-    </form>
+    </SectionCard>
   );
 }
 
 export function ClassesTab() {
   const classes = useClasses();
   const { show, toast } = useToast();
+  const total = classes.data?.reduce((sum, c) => sum + c.studentCount, 0) ?? 0;
 
   return (
     <>
-      {classes.isPending && <ListSkeleton />}
+      {classes.isPending && <TableSkeleton rows={3} cols={3} />}
       {classes.error && <ErrorAlert error={classes.error} />}
       {classes.data && (
-        <div className="bg-base-100 rounded-box mb-4 overflow-x-auto shadow-sm">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Kelas</th>
-                <th>Wali kelas</th>
-                <th className="text-right">Siswa</th>
-              </tr>
-            </thead>
-            <tbody>
-              {classes.data.map((c) => (
-                <tr key={c.id}>
-                  <td>{c.name}</td>
-                  <td>
-                    <HomeroomSelect classId={c.id} current={c.homeroomName} />
-                  </td>
-                  <td className="text-right">{c.studentCount}</td>
+        <SectionCard title="Daftar kelas" description={`${classes.data.length} kelas · ${total} siswa`} icon={School} padded={false} className="mb-6">
+          {classes.data.length === 0 ? (
+            <EmptyState icon={School} title="Belum ada kelas" description="Tambahkan kelas pertama dengan formulir di bawah." />
+          ) : (
+            <DataTable label="Daftar kelas">
+              <thead>
+                <tr>
+                  <th>Kelas</th>
+                  <th>Tingkat</th>
+                  <th>Tahun ajaran</th>
+                  <th className="w-72">Wali kelas</th>
+                  <th className="text-right">Siswa</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {classes.data.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <span className="bg-primary/10 text-primary rounded-field flex size-9 shrink-0 items-center justify-center text-sm font-semibold">
+                          {c.name.replace(/^Kelas\s+/i, '')}
+                        </span>
+                        <span className="font-medium whitespace-nowrap">{c.name}</span>
+                      </div>
+                    </td>
+                    <td>{c.gradeLevel}</td>
+                    <td className="whitespace-nowrap">{c.academicYear}</td>
+                    <td>
+                      <HomeroomSelect classId={c.id} className={c.name} current={c.homeroomName} />
+                    </td>
+                    <td className="text-right font-semibold tabular-nums">{c.studentCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
+        </SectionCard>
       )}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid items-start gap-6 md:grid-cols-2">
         <ClassForm onDone={show} />
         <SubjectForm onDone={show} />
       </div>

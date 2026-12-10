@@ -1,19 +1,27 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { ArrowLeft, BookOpen, CalendarCheck, CalendarDays, FileText } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
-import { EmptyState, ErrorAlert, ListSkeleton, PageHeader } from '../../components/feedback';
+import { ErrorAlert, ListSkeleton } from '../../components/feedback';
 import { Tabs } from '../../components/Tabs';
+import { Avatar, EmptyState, PageHeader, SectionCard, StatusBadge } from '../../components/ui';
 import { formatDateLong } from '../../lib/format';
+import type { Tone } from '../../lib/tone';
 import { useStudent } from '../academic/queries';
 import { ChildAssignments } from '../learning/ChildAssignments';
 
-const STATUS_BADGE = { hadir: 'badge-success', izin: 'badge-info', sakit: 'badge-warning', alpa: 'badge-error' } as const;
+const STATUS: Record<'hadir' | 'izin' | 'sakit' | 'alpa', { label: string; tone: Tone; box: string }> = {
+  hadir: { label: 'Hadir', tone: 'success', box: 'bg-success/10 text-success' },
+  izin: { label: 'Izin', tone: 'info', box: 'bg-info/10 text-info' },
+  sakit: { label: 'Sakit', tone: 'warning', box: 'bg-warning/20 text-warning-content' },
+  alpa: { label: 'Alpa', tone: 'error', box: 'bg-error/10 text-error' },
+};
 
 const TABS = [
-  { id: 'tugas', label: 'Tugas dan PR' },
-  { id: 'kehadiran', label: 'Kehadiran' },
+  { id: 'tugas', label: 'Tugas dan PR', icon: BookOpen },
+  { id: 'kehadiran', label: 'Kehadiran', icon: CalendarCheck },
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
@@ -30,34 +38,53 @@ function Attendance({ studentId }: { studentId: string }) {
   const percent = total === 0 ? null : Math.round((summary.hadir / total) * 100);
 
   return (
-    <>
-      <div className="grid grid-cols-4 gap-2 text-center">
-        {(['hadir', 'izin', 'sakit', 'alpa'] as const).map((k) => (
-          <div key={k} className="bg-base-100 rounded-box p-3 shadow-sm">
-            <p className="text-2xl font-semibold">{summary[k]}</p>
-            <p className="text-base-content/70 text-xs capitalize">{k}</p>
+    <div className="flex flex-col gap-6">
+      <SectionCard>
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+          <div className="flex items-center gap-4">
+            <div
+              className="radial-progress text-success shrink-0 text-lg font-semibold"
+              style={{ '--value': percent ?? 0, '--size': '5.5rem', '--thickness': '0.5rem' } as CSSProperties}
+              role="progressbar"
+              aria-valuenow={percent ?? 0}
+              aria-label="Persentase kehadiran"
+            >
+              <span className="text-base-content">{percent === null ? '–' : `${percent}%`}</span>
+            </div>
+            <div>
+              <p className="text-lg font-semibold">Kehadiran</p>
+              <p className="text-base-content/70">{total === 0 ? 'Belum ada catatan.' : `Dari ${total} hari tercatat.`}</p>
+            </div>
           </div>
-        ))}
-      </div>
-      {percent !== null && <p className="text-base-content/70 mt-2 text-sm">Kehadiran {percent}% dari {total} hari tercatat.</p>}
+          <div className="grid flex-1 grid-cols-2 gap-3 sm:grid-cols-4">
+            {(['hadir', 'izin', 'sakit', 'alpa'] as const).map((k) => (
+              <div key={k} className={`rounded-field px-4 py-3 ${STATUS[k].box}`}>
+                <p className="text-2xl font-semibold tabular-nums">{summary[k]}</p>
+                <p className="text-sm font-medium">{STATUS[k].label}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </SectionCard>
 
-      <h2 className="mt-6 mb-2 font-semibold">Riwayat terbaru</h2>
-      {recent.length === 0 ? (
-        <EmptyState>Belum ada catatan kehadiran.</EmptyState>
-      ) : (
-        <ul className="bg-base-100 rounded-box divide-base-200 divide-y shadow-sm">
-          {recent.map((r) => (
-            <li key={r.date} className="flex items-center justify-between gap-2 p-3">
-              <span>{formatDateLong(r.date)}</span>
-              <span className="flex items-center gap-2">
-                {r.note && <span className="text-base-content/60 hidden text-sm sm:inline">{r.note}</span>}
-                <span className={`badge ${STATUS_BADGE[r.status]}`}>{r.status}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
+      <SectionCard title="Riwayat terbaru" padded={false}>
+        {recent.length === 0 ? (
+          <EmptyState icon={CalendarCheck} title="Belum ada catatan kehadiran" />
+        ) : (
+          <ul className="divide-base-200 divide-y">
+            {recent.map((r) => (
+              <li key={r.date} className="flex items-center justify-between gap-3 px-5 py-3">
+                <div className="min-w-0">
+                  <p>{formatDateLong(r.date)}</p>
+                  {r.note && <p className="text-base-content/70 truncate text-sm">{r.note}</p>}
+                </div>
+                <StatusBadge tone={STATUS[r.status].tone}>{STATUS[r.status].label}</StatusBadge>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+    </div>
   );
 }
 
@@ -71,15 +98,24 @@ export function ChildPage() {
 
   return (
     <>
-      <PageHeader title={student.data.fullName}>
-        <div className="flex gap-2">
-          <Link className="btn btn-sm" to="/jadwal">Jadwal</Link>
-          <Link className="btn btn-primary btn-sm" to={`/rapor/${id}`}>Rapor</Link>
-        </div>
-      </PageHeader>
-      <p className="text-base-content/70 mb-4">
-        {student.data.className ?? 'Belum ada kelas'} · NIS {student.data.nis}
-      </p>
+      <Link to="/anak" className="btn btn-ghost btn-sm text-base-content/70 mb-3 -ml-3">
+        <ArrowLeft size={16} aria-hidden="true" /> Anak saya
+      </Link>
+      <PageHeader
+        title={student.data.fullName}
+        description={`${student.data.className ?? 'Belum ada kelas'} · NIS ${student.data.nis}`}
+        leading={<Avatar name={student.data.fullName} size="xl" />}
+        actions={
+          <>
+            <Link className="btn bg-base-100 border-base-300 hover:bg-base-200" to="/jadwal">
+              <CalendarDays size={18} aria-hidden="true" /> Jadwal
+            </Link>
+            <Link className="btn btn-primary" to={`/rapor/${id}`}>
+              <FileText size={18} aria-hidden="true" /> Rapor
+            </Link>
+          </>
+        }
+      />
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
       {tab === 'tugas' ? <ChildAssignments studentId={id} /> : <Attendance studentId={id} />}
     </>

@@ -53,6 +53,11 @@ export function formatDateTime(iso: string): string {
   });
 }
 
+/** Tanggal dari stempel waktu UTC, menurut zona sekolah: "10 Des 2026". */
+export function formatInstantDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric', timeZone: SCHOOL_TIMEZONE });
+}
+
 /** "hari ini", "besok", "3 hari lagi", "terlambat 2 hari". */
 export function dueLabel(isoDate: string): { text: string; late: boolean } {
   const diff = daysUntil(isoDate);

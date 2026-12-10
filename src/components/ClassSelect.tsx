@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useClasses } from '../features/academic/queries';
-import { ErrorAlert, Loading } from './feedback';
+import { ErrorAlert } from './feedback';
 
 interface Props {
   value: string;
@@ -16,16 +16,11 @@ export function ClassSelect({ value, onChange }: Props) {
     if (!value && firstId) onChange(firstId);
   }, [value, firstId, onChange]);
 
-  if (isPending) return <Loading />;
+  if (isPending) return <div className="skeleton h-[2.8125rem] w-full sm:w-60" role="status" aria-label="Memuat kelas" />;
   if (error) return <ErrorAlert error={error} />;
 
   return (
-    <select
-      className="select w-full sm:w-56"
-      aria-label="Kelas"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    >
+    <select className="select w-full sm:w-60" aria-label="Kelas" value={value} onChange={(e) => onChange(e.target.value)}>
       {data.map((c) => (
         <option key={c.id} value={c.id}>
           {c.name}

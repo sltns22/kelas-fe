@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, BookOpen, CalendarClock, CircleCheck, Inbox, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
-import { EmptyState, ErrorAlert, ListSkeleton, PageHeader, useToast } from '../../components/feedback';
+import { ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
+import { EmptyState, PageHeader, PersonCell, ScoreBadge, SectionCard, StatCard, StatusBadge } from '../../components/ui';
 import { dueLabel, formatDate, formatDateTime } from '../../lib/format';
 import { canTeach } from '../auth/roles';
 import { useMe } from '../auth/useAuth';
@@ -51,32 +53,43 @@ function GradeRow({ assignmentId, line, writable, onSaved }: { assignmentId: str
   const submitted = line.submittedAt !== null;
 
   return (
-    <li className="bg-base-100 rounded-box p-3 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="font-medium">{line.fullName}</p>
-          <p className="text-base-content/60 text-xs">NIS {line.nis}</p>
+    <li className="flex flex-col gap-3 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PersonCell name={line.fullName} detail={`NIS ${line.nis}`} />
+        <div className="flex items-center gap-2">
+          {submitted ? (
+            <StatusBadge tone="success" icon={CircleCheck}>
+              Mengumpulkan {formatDateTime(line.submittedAt ?? '')}
+            </StatusBadge>
+          ) : line.score !== null ? (
+            <StatusBadge tone="info">Dinilai langsung</StatusBadge>
+          ) : (
+            <StatusBadge tone="neutral">Belum mengumpulkan</StatusBadge>
+          )}
+          {!writable && line.score !== null && <ScoreBadge score={line.score} />}
         </div>
-        {submitted ? (
-          <span className="badge badge-success badge-soft">Mengumpulkan {formatDateTime(line.submittedAt ?? '')}</span>
-        ) : line.score !== null ? (
-          <span className="badge badge-info badge-soft">Dinilai langsung</span>
-        ) : (
-          <span className="badge badge-ghost">Belum mengumpulkan</span>
-        )}
       </div>
-      {line.content && <p className="bg-base-200 rounded-field mt-2 p-2 text-sm whitespace-pre-line">{line.content}</p>}
+      {line.content && (
+        <blockquote className="bg-base-200 rounded-field border-base-300 border-l-4 px-4 py-3 whitespace-pre-line">{line.content}</blockquote>
+      )}
       {writable && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input className="input input-sm w-20" inputMode="decimal" placeholder="Nilai" aria-label={`Nilai ${line.fullName}`} value={score} onChange={(e) => setScore(e.target.value)} />
-          <input className="input input-sm min-w-40 flex-1" placeholder="Umpan balik" aria-label={`Umpan balik ${line.fullName}`} maxLength={500} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
-          <button className="btn btn-sm btn-primary" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <input
+            className="input w-full text-center text-lg font-medium tabular-nums sm:w-24"
+            inputMode="decimal"
+            placeholder="Nilai"
+            aria-label={`Nilai ${line.fullName}`}
+            value={score}
+            onChange={(e) => setScore(e.target.value)}
+          />
+          <input className="input w-full flex-1" placeholder="Umpan balik untuk siswa (opsional)" aria-label={`Umpan balik ${line.fullName}`} maxLength={500} value={feedback} onChange={(e) => setFeedback(e.target.value)} />
+          <button className={`btn ${dirty ? 'btn-primary' : ''}`} disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+            {save.isPending && <span className="loading loading-spinner loading-sm" />}
             Simpan
           </button>
         </div>
       )}
-      {!writable && line.score !== null && <p className="mt-2 text-sm">Nilai: {line.score}</p>}
-      {localError && <p className="text-error mt-1 text-sm">{localError}</p>}
+      {localError && <p className="text-error text-sm">{localError}</p>}
     </li>
   );
 }
@@ -100,37 +113,55 @@ export function AssignmentDetailPage() {
 
   return (
     <>
-      <PageHeader title={detail.data?.title ?? 'Pengumpulan tugas'}>
-        <Link className="btn btn-sm" to="/tugas">
-          Kembali
-        </Link>
-      </PageHeader>
-      {detail.data && due && (
-        <div className="bg-base-100 rounded-box mb-4 p-4 shadow-sm">
-          <p className="text-base-content/70 text-sm">
-            {detail.data.subjectName} · {detail.data.className} · batas {formatDate(detail.data.dueDate)}{' '}
-            <span className={due.late ? 'text-error' : ''}>({due.text})</span>
-          </p>
-          {detail.data.description && <p className="mt-2 whitespace-pre-line">{detail.data.description}</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="badge badge-ghost">
-              {detail.data.submittedCount}/{detail.data.studentCount} mengumpulkan
-            </span>
-            <span className="badge badge-ghost">
-              {graded}/{detail.data.studentCount} dinilai
-            </span>
-          </div>
-        </div>
-      )}
+      <Link to="/tugas" className="btn btn-ghost btn-sm text-base-content/70 mb-3 -ml-3 print:hidden">
+        <ArrowLeft size={16} aria-hidden="true" /> Semua tugas
+      </Link>
+      <PageHeader
+        title={detail.data?.title ?? 'Memuat tugas'}
+        description={detail.data ? `${detail.data.subjectName} · ${detail.data.className}` : undefined}
+        icon={BookOpen}
+      />
       {detail.error && <ErrorAlert error={detail.error} />}
-      {submissions.isPending && <ListSkeleton />}
-      {submissions.error && <ErrorAlert error={submissions.error} />}
-      {submissions.data?.length === 0 && <EmptyState>Belum ada siswa di kelas ini.</EmptyState>}
-      <ul className="flex flex-col gap-2">
-        {submissions.data?.map((line) => (
-          <GradeRow key={`${line.studentId}-${line.score ?? ''}-${line.feedback ?? ''}`} assignmentId={id} line={line} writable={writable} onSaved={() => show('Nilai tugas tersimpan')} />
-        ))}
-      </ul>
+
+      {detail.data && due && (
+        <>
+          <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatCard label="Mengumpulkan" icon={Inbox} value={`${detail.data.submittedCount}/${detail.data.studentCount}`} hint="siswa" />
+            <StatCard label="Sudah dinilai" icon={CircleCheck} tone="success" value={`${graded}/${detail.data.studentCount}`} hint="siswa" />
+            <StatCard
+              label="Batas pengumpulan"
+              icon={CalendarClock}
+              tone={due.late ? 'error' : 'info'}
+              value={<span className="text-2xl">{formatDate(detail.data.dueDate)}</span>}
+              hint={due.text}
+            />
+          </div>
+          {detail.data.description && (
+            <SectionCard title="Petunjuk" className="mb-6">
+              <p className="text-base-content/80 whitespace-pre-line">{detail.data.description}</p>
+            </SectionCard>
+          )}
+        </>
+      )}
+
+      <SectionCard title="Pengumpulan siswa" description={writable ? 'Isi nilai 0 sampai 100 dan umpan balik, lalu simpan per siswa.' : undefined} icon={Users} padded={false}>
+        {submissions.isPending && (
+          <div className="p-4">
+            <ListSkeleton rows={4} />
+          </div>
+        )}
+        {submissions.error && (
+          <div className="p-4">
+            <ErrorAlert error={submissions.error} />
+          </div>
+        )}
+        {submissions.data?.length === 0 && <EmptyState icon={Users} title="Belum ada siswa di kelas ini" />}
+        <ul className="divide-base-200 divide-y">
+          {submissions.data?.map((line) => (
+            <GradeRow key={`${line.studentId}-${line.score ?? ''}-${line.feedback ?? ''}`} assignmentId={id} line={line} writable={writable} onSaved={() => show('Nilai tugas tersimpan')} />
+          ))}
+        </ul>
+      </SectionCard>
       {toast}
     </>
   );

@@ -1,3 +1,4 @@
+import { Compass } from 'lucide-react';
 import { createBrowserRouter, Link } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { Loading } from './components/feedback';
@@ -9,9 +10,18 @@ import { canTeach, isAdmin, isStaff } from './features/auth/roles';
 
 function NotFound() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-4">
-      <h1 className="text-2xl font-semibold">Halaman tidak ditemukan</h1>
-      <Link className="btn btn-primary" to="/">Ke beranda</Link>
+    <main className="bg-base-200 flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
+      <span className="bg-primary/10 text-primary flex size-14 items-center justify-center rounded-full">
+        <Compass size={28} aria-hidden="true" />
+      </span>
+      <div>
+        <p className="text-base-content/60 text-sm font-semibold tracking-wider uppercase">Galat 404</p>
+        <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">Halaman tidak ditemukan</h1>
+        <p className="text-base-content/70 mt-2 max-w-sm">Alamat ini tidak ada atau sudah dipindahkan.</p>
+      </div>
+      <Link className="btn btn-primary" to="/">
+        Ke beranda
+      </Link>
     </main>
   );
 }

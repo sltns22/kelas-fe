@@ -3,70 +3,110 @@
   themes: false;
 }
 
-/* Tema KELAS. Ganti warna di sini untuk tema tiap sekolah; komponen hanya memakai warna semantik. */
+/*
+ * Tema KELAS. Ganti warna di sini untuk tema tiap sekolah; komponen hanya memakai warna semantik.
+ * Biru nila tenang sebagai warna utama, hijau toska dan terakota sebagai pendamping.
+ * Warna status cukup gelap agar teks putih di atasnya dan teksnya di atas putih lolos WCAG AA (>= 4,5:1).
+ */
 @plugin 'daisyui/theme' {
   name: 'kelas';
   default: true;
+  prefersdark: false;
   color-scheme: light;
   --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(97% 0.006 250);
-  --color-base-300: oklch(92% 0.01 250);
-  --color-base-content: oklch(24% 0.02 250);
-  --color-primary: oklch(52% 0.19 262);
-  --color-primary-content: oklch(98% 0.01 262);
-  --color-secondary: oklch(66% 0.14 165);
-  --color-secondary-content: oklch(20% 0.05 165);
-  --color-accent: oklch(75% 0.15 80);
-  --color-accent-content: oklch(25% 0.05 80);
-  --color-neutral: oklch(32% 0.03 255);
-  --color-neutral-content: oklch(97% 0.005 250);
-  --color-info: oklch(66% 0.14 235);
-  --color-info-content: oklch(18% 0.05 235);
-  --color-success: oklch(64% 0.16 150);
-  --color-success-content: oklch(16% 0.05 150);
-  --color-warning: oklch(80% 0.16 85);
-  --color-warning-content: oklch(24% 0.06 85);
-  --color-error: oklch(60% 0.21 25);
-  --color-error-content: oklch(98% 0.01 25);
+  --color-base-200: oklch(96.8% 0.006 255);
+  --color-base-300: oklch(91.5% 0.011 255);
+  --color-base-content: oklch(25% 0.03 262);
+  --color-primary: oklch(49% 0.165 264);
+  --color-primary-content: oklch(98.5% 0.01 264);
+  --color-secondary: oklch(52% 0.095 190);
+  --color-secondary-content: oklch(98.5% 0.01 190);
+  --color-accent: oklch(55% 0.16 40);
+  --color-accent-content: oklch(98.5% 0.01 40);
+  --color-neutral: oklch(29% 0.035 262);
+  --color-neutral-content: oklch(97% 0.006 255);
+  --color-info: oklch(53% 0.13 240);
+  --color-info-content: oklch(98.5% 0.01 240);
+  --color-success: oklch(52% 0.125 155);
+  --color-success-content: oklch(98.5% 0.01 155);
+  --color-warning: oklch(78% 0.15 75);
+  --color-warning-content: oklch(27% 0.07 60);
+  --color-error: oklch(54% 0.2 27);
+  --color-error-content: oklch(98.5% 0.01 27);
   --radius-selector: 0.5rem;
   --radius-field: 0.5rem;
   --radius-box: 0.875rem;
-  /* Variabel ini wajib ada. Tanpa --border, kolom isian dan tombol tampil tanpa garis. */
   --size-selector: 0.25rem;
-  --size-field: 0.25rem;
+  --size-field: 0.28125rem;
   --border: 1px;
   --depth: 0;
   --noise: 0;
 }
 
-/*
- * Lencana dan peringatan "soft" memakai warna utamanya sebagai teks. Untuk kuning dan hijau
- * kontras terhadap latar muda terlalu rendah. Teks digelapkan agar terbaca (WCAG AA).
- */
-.badge-warning.badge-soft,
-.alert-warning.alert-soft {
-  color: color-mix(in oklab, var(--color-warning) 35%, black);
+/* Isian 16 px: mudah dibaca dan mencegah browser HP memperbesar halaman saat isian disentuh. */
+@utility input {
+  font-size: 1rem;
 }
-.badge-success.badge-soft,
-.alert-success.alert-soft {
-  color: color-mix(in oklab, var(--color-success) 50%, black);
+@utility select {
+  font-size: 1rem;
 }
-.badge-info.badge-soft,
-.alert-info.alert-soft {
-  color: color-mix(in oklab, var(--color-info) 50%, black);
-}
-.badge-error.badge-soft,
-.alert-error.alert-soft {
-  color: color-mix(in oklab, var(--color-error) 60%, black);
+@utility textarea {
+  font-size: 1rem;
 }
 
-/* Judul rapor dan tabel saat dicetak: tanpa bayangan, hitam di atas putih. */
-@media print {
-  body {
-    background: white;
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
-  .card,
-  article {
-    box-shadow: none;
+
+  /* Fokus papan ketik selalu terlihat, juga pada kartu yang berupa tautan. */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Lencana dan peringatan "soft" berwarna kuning memakai warna utamanya sebagai teks.
+ * Kuning terlalu terang di atas latar muda, jadi teksnya digelapkan agar terbaca (WCAG AA).
+ */
+.badge-warning.badge-soft,
+.alert-warning.alert-soft,
+.btn-warning.btn-soft {
+  color: color-mix(in oklab, var(--color-warning) 40%, black);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Cetak: hitam di atas putih, tanpa bayangan dan latar berwarna. */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+  html,
+  body {
+    background: white !important;
+  }
+  .print-doc,
+  .print-doc * {
+    color: black !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .print-doc table,
+  .print-doc th,
+  .print-doc td {
+    border-color: black !important;
   }
 }

@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { KeyRound, Plus, Search, ShieldCheck, UserCog, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
-import { ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
+import { ErrorAlert, TableSkeleton, useToast } from '../../components/feedback';
 import { ConfirmDialog, Modal } from '../../components/Modal';
+import { DataTable, EmptyState, Field, PersonCell, SectionCard, StatusBadge } from '../../components/ui';
 import { generatePassword } from '../../lib/password';
 import { useMe } from '../auth/useAuth';
 import { ROLE_LABEL, type Role } from '../auth/roles';
@@ -17,11 +18,22 @@ type User = { id: string; loginId: string; fullName: string; isActive: boolean; 
 
 function PasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
-    <div className="join w-full">
-      <input className="input join-item w-full font-mono" aria-label="Kata sandi sementara" minLength={MIN_PASSWORD} value={value} onChange={(e) => onChange(e.target.value)} required />
-      <button type="button" className="btn join-item" onClick={() => onChange(generatePassword())}>
-        Buat acak
-      </button>
+    <Field label="Kata sandi sementara" hint={`Minimal ${MIN_PASSWORD} karakter. Pengguna wajib menggantinya saat masuk.`}>
+      <div className="join w-full">
+        <input className="input join-item w-full font-mono" aria-label="Kata sandi sementara" minLength={MIN_PASSWORD} value={value} onChange={(e) => onChange(e.target.value)} required />
+        <button type="button" className="btn join-item" onClick={() => onChange(generatePassword())}>
+          Buat acak
+        </button>
+      </div>
+    </Field>
+  );
+}
+
+function Credentials({ loginId, password }: { loginId?: string; password: string }) {
+  return (
+    <div className="bg-base-200 border-base-300 rounded-field flex flex-col gap-1 border border-dashed p-4 font-mono text-lg">
+      {loginId && <p>ID: {loginId}</p>}
+      <p>Kata sandi: {password}</p>
     </div>
   );
 }
@@ -60,33 +72,43 @@ function CreateDialog({ open, onClose, onDone }: { open: boolean; onClose: () =>
   return (
     <Modal open={open} title={created ? 'Akun siap dipakai' : 'Buat akun'} onClose={close}>
       {created ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <p>Berikan data ini kepada pengguna. Kata sandi tidak akan ditampilkan lagi.</p>
-          <div className="bg-base-200 rounded-field p-3 font-mono">
-            <p>ID: {created.loginId}</p>
-            <p>Kata sandi: {created.password}</p>
-          </div>
-          <p className="text-base-content/60 text-sm">Pengguna wajib menggantinya saat masuk pertama kali.</p>
-          <div className="modal-action">
-            <button className="btn btn-primary" onClick={close}>Selesai</button>
+          <Credentials loginId={created.loginId} password={created.password} />
+          <p className="text-base-content/70 text-sm">Pengguna wajib menggantinya saat masuk pertama kali.</p>
+          <div className="modal-action mt-0">
+            <button className="btn btn-primary" onClick={close}>
+              Selesai
+            </button>
           </div>
         </div>
       ) : (
-        <form onSubmit={submit} className="flex flex-col gap-2">
-          <input className="input w-full" placeholder="ID pengguna, contoh: guru3" aria-label="ID pengguna" maxLength={50} value={loginId} onChange={(e) => setLoginId(e.target.value.toLowerCase())} required />
-          <input className="input w-full" placeholder="Nama lengkap" aria-label="Nama lengkap" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-          <select className="select w-full" aria-label="Peran" value={role} onChange={(e) => setRole(e.target.value as Role)}>
-            {ALL_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {ROLE_LABEL[r]}
-              </option>
-            ))}
-          </select>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Field label="ID pengguna" hint="Huruf kecil, tanpa spasi. Dipakai untuk masuk.">
+            <input className="input w-full" placeholder="Contoh: guru3" aria-label="ID pengguna" maxLength={50} value={loginId} onChange={(e) => setLoginId(e.target.value.toLowerCase())} required />
+          </Field>
+          <Field label="Nama lengkap">
+            <input className="input w-full" aria-label="Nama lengkap" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+          </Field>
+          <Field label="Peran">
+            <select className="select w-full" aria-label="Peran" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+              {ALL_ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {ROLE_LABEL[r]}
+                </option>
+              ))}
+            </select>
+          </Field>
           <PasswordField value={password} onChange={setPassword} />
           {create.error && <ErrorAlert error={create.error} />}
-          <div className="modal-action">
-            <button type="button" className="btn" onClick={close}>Batal</button>
-            <button className="btn btn-primary" disabled={create.isPending}>Buat akun</button>
+          <div className="modal-action mt-2">
+            <button type="button" className="btn btn-ghost" onClick={close}>
+              Batal
+            </button>
+            <button className="btn btn-primary" disabled={create.isPending}>
+              {create.isPending && <span className="loading loading-spinner loading-sm" />}
+              Buat akun
+            </button>
           </div>
         </form>
       )}
@@ -109,19 +131,23 @@ function ResetDialog({ user, onClose, onDone }: { user: User | null; onClose: ()
   return (
     <Modal open={user !== null} title={`Atur ulang sandi: ${user?.fullName ?? ''}`} onClose={onClose}>
       {shown ? (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <p>Berikan kata sandi sementara ini. Semua sesi pengguna sudah dikeluarkan.</p>
-          <p className="bg-base-200 rounded-field p-3 font-mono">{shown}</p>
-          <div className="modal-action">
-            <button className="btn btn-primary" onClick={onClose}>Selesai</button>
+          <Credentials password={shown} />
+          <div className="modal-action mt-0">
+            <button className="btn btn-primary" onClick={onClose}>
+              Selesai
+            </button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4">
           <PasswordField value={password} onChange={setPassword} />
           {reset.error && <ErrorAlert error={reset.error} />}
-          <div className="modal-action">
-            <button className="btn" onClick={onClose}>Batal</button>
+          <div className="modal-action mt-2">
+            <button className="btn btn-ghost" onClick={onClose}>
+              Batal
+            </button>
             <button className="btn btn-primary" disabled={reset.isPending || password.length < MIN_PASSWORD} onClick={() => reset.mutate()}>
               Atur ulang
             </button>
@@ -147,23 +173,44 @@ function RolesDialog({ user, onClose }: { user: User | null; onClose: () => void
   const current = users.data?.find((u) => u.id === user?.id)?.roles ?? user?.roles ?? [];
 
   return (
-    <Modal open={user !== null} title={`Peran: ${user?.fullName ?? ''}`} onClose={onClose} actions={<button className="btn" onClick={onClose}>Tutup</button>}>
-      <ul className="flex flex-col gap-2">
+    <Modal
+      open={user !== null}
+      title={`Peran: ${user?.fullName ?? ''}`}
+      description="Peran menentukan menu dan data yang boleh dibuka."
+      onClose={onClose}
+      actions={
+        <button className="btn" onClick={onClose}>
+          Tutup
+        </button>
+      }
+    >
+      <ul className="divide-base-200 border-base-300 rounded-field divide-y border">
         {ALL_ROLES.map((role) => {
           const has = current.includes(role);
           return (
-            <li key={role} className="bg-base-200 rounded-field flex items-center justify-between p-2">
-              <span>{ROLE_LABEL[role]}</span>
+            <li key={role} className="flex items-center justify-between gap-2 px-4 py-2.5">
+              <span className="flex items-center gap-2">
+                {has && <ShieldCheck size={18} className="text-success" aria-hidden="true" />}
+                <span className={has ? 'font-medium' : 'text-base-content/80'}>{ROLE_LABEL[role]}</span>
+              </span>
               {has ? (
-                <button className="btn btn-sm btn-ghost text-error" disabled={remove.isPending} onClick={() => remove.mutate(role)}>Cabut</button>
+                <button className="btn btn-sm btn-ghost text-error" disabled={remove.isPending} onClick={() => remove.mutate(role)}>
+                  Cabut
+                </button>
               ) : (
-                <button className="btn btn-sm" disabled={add.isPending} onClick={() => add.mutate(role)}>Tambah</button>
+                <button className="btn btn-sm" disabled={add.isPending} onClick={() => add.mutate(role)}>
+                  Tambah
+                </button>
               )}
             </li>
           );
         })}
       </ul>
-      {(add.error || remove.error) && <ErrorAlert error={add.error ?? remove.error} />}
+      {(add.error || remove.error) && (
+        <div className="mt-3">
+          <ErrorAlert error={add.error ?? remove.error} />
+        </div>
+      )}
     </Modal>
   );
 }
@@ -192,38 +239,78 @@ export function UsersTab() {
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <input className="input w-full sm:w-72" type="search" placeholder="Cari nama atau ID" aria-label="Cari pengguna" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <button className="btn btn-primary btn-sm" onClick={() => setCreating(true)}>
-          <Plus size={16} /> Buat akun
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <label className="input w-full sm:w-80">
+          <Search size={18} className="text-base-content/50" aria-hidden="true" />
+          <input type="search" className="grow" placeholder="Cari nama atau ID" aria-label="Cari pengguna" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <button className="btn btn-primary" onClick={() => setCreating(true)}>
+          <Plus size={18} aria-hidden="true" /> Buat akun
         </button>
       </div>
-      {users.isPending && <ListSkeleton />}
+      {users.isPending && <TableSkeleton rows={6} cols={4} />}
       {users.error && <ErrorAlert error={users.error} />}
-      <ul className="flex flex-col gap-2">
-        {filtered.map((u) => (
-          <li key={u.id} className="bg-base-100 rounded-box flex flex-wrap items-center justify-between gap-2 p-3 shadow-sm">
-            <div>
-              <p className="font-medium">
-                {u.fullName} {!u.isActive && <span className="badge badge-error badge-soft badge-sm">nonaktif</span>}{' '}
-                {u.mustChangePassword && <span className="badge badge-warning badge-soft badge-sm">belum ganti sandi</span>}
-              </p>
-              <p className="text-base-content/60 text-xs">
-                {u.loginId} · {u.roles.map((r) => ROLE_LABEL[r]).join(', ') || 'tanpa peran'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              <button className="btn btn-sm" onClick={() => setRoleUser(u)}>Peran</button>
-              <button className="btn btn-sm" onClick={() => setResetting(u)}>Atur ulang sandi</button>
-              {u.id !== me.userId && (
-                <button className={`btn btn-sm btn-ghost ${u.isActive ? 'text-error' : ''}`} onClick={() => (u.isActive ? setToggling(u) : toggle.mutate(u))}>
-                  {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {users.data && (
+        <SectionCard title="Pengguna" description={`${filtered.length} dari ${users.data.length} akun`} icon={Users} padded={false}>
+          {filtered.length === 0 ? (
+            <EmptyState icon={Search} title="Tidak ada yang cocok" description="Coba kata kunci lain." />
+          ) : (
+            <DataTable label="Daftar pengguna">
+              <thead>
+                <tr>
+                  <th>Pengguna</th>
+                  <th>Peran</th>
+                  <th>Status</th>
+                  <th className="text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((u) => (
+                  <tr key={u.id} className={u.isActive ? '' : 'opacity-70'}>
+                    <td className="min-w-56">
+                      <PersonCell name={u.fullName} detail={u.loginId} />
+                    </td>
+                    <td className="min-w-40">
+                      <div className="flex flex-wrap gap-1">
+                        {u.roles.length === 0 ? (
+                          <span className="text-base-content/60 text-sm">Tanpa peran</span>
+                        ) : (
+                          u.roles.map((r) => (
+                            <span key={r} className="badge badge-ghost font-medium whitespace-nowrap">
+                              {ROLE_LABEL[r]}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="flex flex-col items-start gap-1">
+                        {u.isActive ? <StatusBadge tone="success">Aktif</StatusBadge> : <StatusBadge tone="error">Nonaktif</StatusBadge>}
+                        {u.mustChangePassword && <StatusBadge tone="warning">Belum ganti sandi</StatusBadge>}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="flex justify-end gap-1">
+                        <button className="btn btn-sm btn-ghost" onClick={() => setRoleUser(u)}>
+                          <UserCog size={16} aria-hidden="true" /> Peran
+                        </button>
+                        <button className="btn btn-sm btn-ghost" onClick={() => setResetting(u)}>
+                          <KeyRound size={16} aria-hidden="true" /> Atur ulang sandi
+                        </button>
+                        {u.id !== me.userId && (
+                          <button className={`btn btn-sm btn-ghost ${u.isActive ? 'text-error' : 'text-success'}`} onClick={() => (u.isActive ? setToggling(u) : toggle.mutate(u))}>
+                            {u.isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </DataTable>
+          )}
+        </SectionCard>
+      )}
       <CreateDialog open={creating} onClose={() => setCreating(false)} onDone={show} />
       <ResetDialog key={resetting?.id ?? 'r'} user={resetting} onClose={() => setResetting(null)} onDone={show} />
       <RolesDialog user={roleUser} onClose={() => setRoleUser(null)} />

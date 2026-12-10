@@ -1,11 +1,14 @@
 import { useMutation } from '@tanstack/react-query';
+import { ArrowRight, FileText, Send, Users } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
 import { ClassSelect } from '../../components/ClassSelect';
-import { EmptyState, ErrorAlert, Loading, PageHeader, useToast } from '../../components/feedback';
-import { useClassStudents } from '../academic/queries';
+import { ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
+import { ConfirmDialog } from '../../components/Modal';
+import { EmptyState, Field, FilterBar, PageHeader, PersonCell, SectionCard } from '../../components/ui';
+import { useClasses, useClassStudents } from '../academic/queries';
 import { canPublishReports } from '../auth/roles';
 import { useMe } from '../auth/useAuth';
 
@@ -15,6 +18,8 @@ export function ReportsPage() {
   const [classId, setClassId] = useState('');
   const [confirming, setConfirming] = useState(false);
   const students = useClassStudents(classId);
+  const className = useClasses().data?.find((c) => c.id === classId)?.name ?? '';
+  const publisher = canPublishReports(me.roles);
 
   const publish = useMutation({
     mutationFn: () =>
@@ -32,67 +37,75 @@ export function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Rapor">
-        <span className="badge badge-ghost">Periode {me.term}</span>
-      </PageHeader>
-      <div className="mb-4">
-        <ClassSelect
-          value={classId}
-          onChange={(id) => {
-            setClassId(id);
-            setConfirming(false);
-          }}
-        />
-      </div>
+      <PageHeader
+        title="Rapor"
+        description="Periksa rapor tiap siswa, lalu terbitkan agar terlihat oleh orang tua."
+        icon={FileText}
+        actions={
+          publisher &&
+          students.data &&
+          students.data.length > 0 && (
+            <button className="btn btn-primary" onClick={() => setConfirming(true)}>
+              <Send size={18} aria-hidden="true" /> Terbitkan rapor kelas ini
+            </button>
+          )
+        }
+      />
+      <FilterBar>
+        <Field label="Kelas">
+          <ClassSelect
+            value={classId}
+            onChange={(id) => {
+              setClassId(id);
+              setConfirming(false);
+            }}
+          />
+        </Field>
+        <div className="sm:ml-auto sm:self-center">
+          <span className="badge badge-ghost badge-lg font-medium">Periode {me.term}</span>
+        </div>
+      </FilterBar>
 
-      {students.isPending && classId !== '' && <Loading />}
+      {students.isPending && classId !== '' && <ListSkeleton rows={6} />}
       {students.error && <ErrorAlert error={students.error} />}
-      {publish.error && <ErrorAlert error={publish.error} />}
-      {students.data?.length === 0 && <EmptyState>Belum ada siswa di kelas ini.</EmptyState>}
+      {publish.error && (
+        <div className="mb-4">
+          <ErrorAlert error={publish.error} />
+        </div>
+      )}
+      {students.data?.length === 0 && (
+        <SectionCard>
+          <EmptyState icon={Users} title="Belum ada siswa di kelas ini" />
+        </SectionCard>
+      )}
 
       {students.data && students.data.length > 0 && (
-        <>
-          <ul className="bg-base-100 rounded-box divide-base-200 divide-y shadow-sm">
-            {students.data.map((s) => (
-              <li key={s.id} className="flex items-center justify-between gap-2 p-3">
-                <div>
-                  <p className="font-medium">{s.fullName}</p>
-                  <p className="text-base-content/60 text-xs">NIS {s.nis}</p>
+        <SectionCard title={className} description={`${students.data.length} siswa`} icon={Users} padded={false}>
+          <ul className="divide-base-200 divide-y">
+            {students.data.map((s, i) => (
+              <li key={s.id} className="flex items-center gap-4 px-5 py-3">
+                <span className="text-base-content/50 hidden w-6 text-right tabular-nums sm:block">{i + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <PersonCell name={s.fullName} detail={`NIS ${s.nis}`} />
                 </div>
-                <Link className="btn btn-sm" to={`/rapor/${s.id}`}>
-                  Buka rapor
+                <Link className="btn btn-sm btn-ghost" to={`/rapor/${s.id}`}>
+                  Buka rapor <ArrowRight size={16} aria-hidden="true" />
                 </Link>
               </li>
             ))}
           </ul>
-
-          {canPublishReports(me.roles) && (
-            <div className="mt-4">
-              {!confirming ? (
-                <button className="btn btn-primary w-full sm:w-auto" onClick={() => setConfirming(true)}>
-                  Terbitkan rapor kelas ini
-                </button>
-              ) : (
-                <div role="alert" className="alert alert-warning">
-                  <span>
-                    Rapor semua siswa kelas ini akan terlihat oleh orang tua dan siswa. Periksa nilai dan catatan
-                    dulu. Lanjutkan?
-                  </span>
-                  <div className="flex gap-2">
-                    <button className="btn btn-sm" onClick={() => setConfirming(false)}>
-                      Batal
-                    </button>
-                    <button className="btn btn-sm btn-primary" disabled={publish.isPending} onClick={() => publish.mutate()}>
-                      {publish.isPending && <span className="loading loading-spinner" />}
-                      Ya, terbitkan
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </>
+        </SectionCard>
       )}
+
+      <ConfirmDialog
+        open={confirming}
+        title={`Terbitkan rapor ${className}?`}
+        message="Rapor semua siswa kelas ini akan terlihat oleh orang tua dan siswa. Periksa nilai dan catatan wali kelas lebih dulu."
+        confirmLabel="Ya, terbitkan"
+        busy={publish.isPending}
+        onConfirm={() => publish.mutate()}
+        onCancel={() => setConfirming(false)}
+      />
       {toast}
     </>
   );

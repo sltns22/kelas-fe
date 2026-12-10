@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRightLeft, HeartHandshake, UserMinus, UserPlus, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
 import { ClassSelect } from '../../components/ClassSelect';
-import { EmptyState, ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
+import { ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
 import { ConfirmDialog, Modal } from '../../components/Modal';
+import { DataTable, EmptyState, Field, FilterBar, PersonCell, SectionCard } from '../../components/ui';
 import { useClasses, useClassStudents } from '../academic/queries';
 import { useAdminUsers } from './ClassesTab';
 
@@ -32,20 +34,25 @@ function AddStudentForm({ classId, onDone }: { classId: string; onDone: (message
   }
 
   return (
-    <form onSubmit={submit} className="card bg-base-100 mb-4 shadow-sm">
-      <div className="card-body gap-2 sm:flex-row sm:items-end">
-        <input className="input w-full sm:w-36" placeholder="NIS" aria-label="NIS" maxLength={30} value={nis} onChange={(e) => setNis(e.target.value)} required />
-        <input className="input w-full flex-1" placeholder="Nama lengkap" aria-label="Nama lengkap" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+    <SectionCard as="form" onSubmit={submit} title="Tambah siswa ke kelas ini" icon={UserPlus} className="mb-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+        <Field label="NIS" className="sm:w-40">
+          <input className="input w-full" aria-label="NIS" maxLength={30} value={nis} onChange={(e) => setNis(e.target.value)} required />
+        </Field>
+        <Field label="Nama lengkap" className="flex-1">
+          <input className="input w-full" aria-label="Nama lengkap" maxLength={100} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+        </Field>
         <button className="btn btn-primary" disabled={create.isPending || classId === ''}>
+          {create.isPending && <span className="loading loading-spinner loading-sm" />}
           Tambah siswa
         </button>
       </div>
       {create.error && (
-        <div className="px-6 pb-4">
+        <div className="mt-4">
           <ErrorAlert error={create.error} />
         </div>
       )}
-    </form>
+    </SectionCard>
   );
 }
 
@@ -82,43 +89,58 @@ function GuardiansDialog({ student, onClose, onDone }: { student: Student | null
   });
 
   return (
-    <Modal open={student !== null} title={`Wali ${student?.fullName ?? ''}`} onClose={onClose} actions={<button className="btn" onClick={onClose}>Tutup</button>}>
-      {guardians.isPending && <ListSkeleton rows={2} />}
-      {guardians.data?.length === 0 && <EmptyState>Belum ada wali yang terhubung.</EmptyState>}
-      <ul className="mb-3 flex flex-col gap-2">
+    <Modal
+      open={student !== null}
+      title={`Wali ${student?.fullName ?? ''}`}
+      description="Akun orang tua atau wali yang bisa melihat data siswa ini."
+      onClose={onClose}
+      actions={
+        <button className="btn" onClick={onClose}>
+          Tutup
+        </button>
+      }
+    >
+      {guardians.isPending && <ListSkeleton rows={1} />}
+      {guardians.data?.length === 0 && <p className="text-base-content/70 mb-4">Belum ada wali yang terhubung.</p>}
+      <ul className="mb-5 flex flex-col gap-2">
         {guardians.data?.map((g) => (
-          <li key={g.userId} className="bg-base-200 rounded-field flex items-center justify-between p-2">
-            <span>
-              {g.fullName} <span className="text-base-content/60 text-xs">({g.loginId}, {g.relation})</span>
-            </span>
-            <button className="btn btn-ghost btn-xs" disabled={remove.isPending} onClick={() => remove.mutate(g.userId)}>
+          <li key={g.userId} className="bg-base-200 rounded-field flex items-center justify-between gap-2 px-3 py-2">
+            <PersonCell name={g.fullName} detail={`${g.loginId} · ${g.relation}`} size="sm" />
+            <button className="btn btn-ghost btn-sm text-error" disabled={remove.isPending} onClick={() => remove.mutate(g.userId)}>
               Lepas
             </button>
           </li>
         ))}
       </ul>
       {candidates.length > 0 ? (
-        <div className="flex flex-wrap gap-2">
-          <select className="select select-sm min-w-44 flex-1" aria-label="Akun wali" value={effective} onChange={(e) => setUserId(e.target.value)}>
-            {candidates.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.fullName} ({u.loginId})
-              </option>
-            ))}
-          </select>
-          <select className="select select-sm w-28" aria-label="Hubungan" value={relation} onChange={(e) => setRelation(e.target.value)}>
-            {['ibu', 'ayah', 'wali'].map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-          <button className="btn btn-sm btn-primary" disabled={add.isPending} onClick={() => add.mutate()}>
-            Hubungkan
-          </button>
+        <div className="flex flex-col gap-3">
+          <p className="font-medium">Hubungkan akun wali</p>
+          <div className="flex flex-wrap gap-2">
+            <select className="select min-w-48 flex-1" aria-label="Akun wali" value={effective} onChange={(e) => setUserId(e.target.value)}>
+              {candidates.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.fullName} ({u.loginId})
+                </option>
+              ))}
+            </select>
+            <select className="select w-28" aria-label="Hubungan" value={relation} onChange={(e) => setRelation(e.target.value)}>
+              {['ibu', 'ayah', 'wali'].map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+            <button className="btn btn-primary" disabled={add.isPending} onClick={() => add.mutate()}>
+              Hubungkan
+            </button>
+          </div>
         </div>
       ) : (
-        <p className="text-base-content/60 text-sm">Tidak ada akun wali lain. Buat akun dengan peran Orang tua/wali di tab Pengguna.</p>
+        <p className="text-base-content/70 text-sm">Tidak ada akun wali lain. Buat akun dengan peran Orang tua/wali di tab Pengguna.</p>
       )}
-      {(add.error || remove.error) && <ErrorAlert error={add.error ?? remove.error} />}
+      {(add.error || remove.error) && (
+        <div className="mt-3">
+          <ErrorAlert error={add.error ?? remove.error} />
+        </div>
+      )}
     </Modal>
   );
 }
@@ -146,22 +168,29 @@ function MoveDialog({ student, onClose, onDone }: { student: Student | null; onC
       onClose={onClose}
       actions={
         <>
-          <button className="btn" onClick={onClose}>Batal</button>
+          <button className="btn btn-ghost" onClick={onClose}>
+            Batal
+          </button>
           <button className="btn btn-primary" disabled={move.isPending || effective === student?.classId} onClick={() => move.mutate()}>
             Pindahkan
           </button>
         </>
       }
     >
-      <select className="select w-full" aria-label="Kelas tujuan" value={effective} onChange={(e) => setClassId(e.target.value)}>
-        {classes.data?.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-      <p className="text-base-content/60 mt-2 text-xs">Riwayat nilai dan absensi lama tetap tersimpan atas nama siswa.</p>
-      {move.error && <ErrorAlert error={move.error} />}
+      <Field label="Kelas tujuan" hint="Riwayat nilai dan absensi lama tetap tersimpan atas nama siswa.">
+        <select className="select w-full" aria-label="Kelas tujuan" value={effective} onChange={(e) => setClassId(e.target.value)}>
+          {classes.data?.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {move.error && (
+        <div className="mt-3">
+          <ErrorAlert error={move.error} />
+        </div>
+      )}
     </Modal>
   );
 }
@@ -187,28 +216,54 @@ export function StudentsTab() {
 
   return (
     <>
-      <div className="mb-4">
-        <ClassSelect value={classId} onChange={setClassId} />
-      </div>
+      <FilterBar>
+        <Field label="Kelas">
+          <ClassSelect value={classId} onChange={setClassId} />
+        </Field>
+        {students.data && <p className="text-base-content/70 sm:ml-auto sm:self-center">{students.data.length} siswa aktif</p>}
+      </FilterBar>
       {classId !== '' && <AddStudentForm classId={classId} onDone={show} />}
-      {students.isPending && classId !== '' && <ListSkeleton />}
+      {students.isPending && classId !== '' && <ListSkeleton rows={5} />}
       {students.error && <ErrorAlert error={students.error} />}
-      {students.data?.length === 0 && <EmptyState>Belum ada siswa di kelas ini.</EmptyState>}
-      <ul className="bg-base-100 rounded-box divide-base-200 divide-y shadow-sm">
-        {students.data?.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-            <div>
-              <p className="font-medium">{s.fullName}</p>
-              <p className="text-base-content/60 text-xs">NIS {s.nis}</p>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              <button className="btn btn-sm" onClick={() => setGuardiansOf(s)}>Wali</button>
-              <button className="btn btn-sm" onClick={() => setMoving(s)}>Pindah kelas</button>
-              <button className="btn btn-sm btn-ghost text-error" onClick={() => setDeactivating(s)}>Nonaktifkan</button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {students.data?.length === 0 && (
+        <SectionCard>
+          <EmptyState icon={Users} title="Belum ada siswa di kelas ini" description="Tambahkan dengan formulir di atas atau lewat tab Impor siswa." />
+        </SectionCard>
+      )}
+      {students.data && students.data.length > 0 && (
+        <SectionCard title="Siswa" icon={Users} padded={false}>
+          <DataTable label="Daftar siswa">
+            <thead>
+              <tr>
+                <th>Siswa</th>
+                <th className="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.data.map((s) => (
+                <tr key={s.id}>
+                  <td className="min-w-56">
+                    <PersonCell name={s.fullName} detail={`NIS ${s.nis}`} />
+                  </td>
+                  <td>
+                    <div className="flex flex-wrap justify-end gap-1">
+                      <button className="btn btn-sm btn-ghost" onClick={() => setGuardiansOf(s)}>
+                        <HeartHandshake size={16} aria-hidden="true" /> Wali
+                      </button>
+                      <button className="btn btn-sm btn-ghost" onClick={() => setMoving(s)}>
+                        <ArrowRightLeft size={16} aria-hidden="true" /> Pindah kelas
+                      </button>
+                      <button className="btn btn-sm btn-ghost text-error" onClick={() => setDeactivating(s)}>
+                        <UserMinus size={16} aria-hidden="true" /> Nonaktifkan
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </DataTable>
+        </SectionCard>
+      )}
       <GuardiansDialog key={guardiansOf?.id ?? 'g'} student={guardiansOf} onClose={() => setGuardiansOf(null)} onDone={show} />
       <MoveDialog key={moving?.id ?? 'm'} student={moving} onClose={() => setMoving(null)} onDone={show} />
       <ConfirmDialog
@@ -217,7 +272,7 @@ export function StudentsTab() {
         message={`${deactivating?.fullName ?? ''} tidak akan muncul di absensi dan nilai. Riwayatnya tetap tersimpan.`}
         confirmLabel="Nonaktifkan"
         danger
-        busy={deactivate.isPending}
+        busy={deactivating !== null && deactivate.isPending}
         onConfirm={() => deactivating && deactivate.mutate(deactivating.id)}
         onCancel={() => setDeactivating(null)}
       />

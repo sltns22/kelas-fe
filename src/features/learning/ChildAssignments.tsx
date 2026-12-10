@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, CalendarClock, ChevronRight, MessageSquareText } from 'lucide-react';
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
-import { EmptyState, ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
+import { ErrorAlert, ListSkeleton, useToast } from '../../components/feedback';
 import { Modal } from '../../components/Modal';
+import { EmptyState, Field, SectionCard, StatusBadge } from '../../components/ui';
 import { dueLabel, formatDate, formatDateTime } from '../../lib/format';
+import { subjectTone, type Tone } from '../../lib/tone';
 
 type Item = {
   id: string;
@@ -18,10 +21,10 @@ type Item = {
   feedback: string | null;
 };
 
-function statusOf(item: Item): { text: string; badge: string } {
-  if (item.score !== null) return { text: `Nilai ${item.score}`, badge: 'badge-success' };
-  if (item.submittedAt) return { text: 'Sudah dikumpulkan', badge: 'badge-info' };
-  return dueLabel(item.dueDate).late ? { text: 'Terlambat', badge: 'badge-error' } : { text: 'Belum dikumpulkan', badge: 'badge-warning' };
+function statusOf(item: Item): { text: string; tone: Tone } {
+  if (item.score !== null) return { text: `Nilai ${item.score}`, tone: 'success' };
+  if (item.submittedAt) return { text: 'Sudah dikumpulkan', tone: 'info' };
+  return dueLabel(item.dueDate).late ? { text: 'Terlambat', tone: 'error' } : { text: 'Belum dikumpulkan', tone: 'warning' };
 }
 
 function SubmitDialog({ studentId, item, onClose, onDone }: { studentId: string; item: Item | null; onClose: () => void; onDone: () => void }) {
@@ -50,38 +53,45 @@ function SubmitDialog({ studentId, item, onClose, onDone }: { studentId: string;
     <Modal
       open={item !== null}
       title={item?.title ?? ''}
+      description={item ? `${item.subjectName} · batas ${formatDate(item.dueDate)}` : undefined}
       onClose={onClose}
       actions={
         <>
-          <button className="btn" onClick={onClose}>
+          <button className="btn btn-ghost" onClick={onClose}>
             Tutup
           </button>
           {!graded && (
             <button className="btn btn-primary" disabled={submit.isPending || content.trim() === ''} onClick={() => submit.mutate()}>
-              {submit.isPending && <span className="loading loading-spinner" />}
-              Kumpulkan
+              {submit.isPending && <span className="loading loading-spinner loading-sm" />}
+              {item?.submittedAt ? 'Kumpulkan ulang' : 'Kumpulkan'}
             </button>
           )}
         </>
       }
     >
       {item && (
-        <div className="flex flex-col gap-2">
-          <p className="text-base-content/70 text-sm">
-            {item.subjectName} · batas {formatDate(item.dueDate)}
-          </p>
+        <div className="flex flex-col gap-4">
           {item.description && <p className="whitespace-pre-line">{item.description}</p>}
           {item.submittedAt && (
-            <div className="bg-base-200 rounded-field p-2 text-sm">
-              <p className="text-base-content/60 text-xs">Dikumpulkan {formatDateTime(item.submittedAt)}</p>
+            <div className="bg-base-200 rounded-field px-4 py-3">
+              <p className="text-base-content/70 mb-1 text-sm">Dikumpulkan {formatDateTime(item.submittedAt)}</p>
               <p className="whitespace-pre-line">{item.content}</p>
             </div>
           )}
-          {item.feedback && <p className="text-sm">Umpan balik guru: {item.feedback}</p>}
+          {item.feedback && (
+            <div className="bg-info/10 rounded-field flex gap-3 px-4 py-3">
+              <MessageSquareText size={20} className="text-info mt-0.5 shrink-0" aria-hidden="true" />
+              <p>
+                <span className="font-semibold">Umpan balik guru:</span> {item.feedback}
+              </p>
+            </div>
+          )}
           {graded ? (
-            <p className="text-sm font-medium">Sudah dinilai, jawaban tidak bisa diubah lagi.</p>
+            <p className="font-medium">Sudah dinilai, jawaban tidak bisa diubah lagi.</p>
           ) : (
-            <textarea className="textarea w-full" rows={4} maxLength={4000} placeholder="Tulis jawaban atau keterangan pengerjaan" aria-label="Jawaban" value={content} onChange={(e) => setContent(e.target.value)} />
+            <Field label="Jawaban">
+              <textarea className="textarea w-full" rows={4} maxLength={4000} placeholder="Tulis jawaban atau keterangan pengerjaan" aria-label="Jawaban" value={content} onChange={(e) => setContent(e.target.value)} />
+            </Field>
           )}
           {submit.error && <ErrorAlert error={submit.error} />}
         </div>
@@ -100,27 +110,36 @@ export function ChildAssignments({ studentId }: { studentId: string }) {
 
   if (list.isPending) return <ListSkeleton rows={3} />;
   if (list.error) return <ErrorAlert error={list.error} />;
-  if (list.data.length === 0) return <EmptyState>Belum ada tugas.</EmptyState>;
+  if (list.data.length === 0) {
+    return (
+      <SectionCard>
+        <EmptyState icon={BookOpen} title="Belum ada tugas" description="Tugas dan PR dari guru akan muncul di sini." />
+      </SectionCard>
+    );
+  }
 
   return (
     <>
-      <ul className="flex flex-col gap-2">
+      <ul className="card bg-base-100 border-base-300 divide-base-200 divide-y border shadow-sm">
         {list.data.map((item) => {
           const status = statusOf(item);
           const due = dueLabel(item.dueDate);
+          const tone = subjectTone(item.subjectName);
           return (
             <li key={item.id}>
-              <button className="bg-base-100 rounded-box w-full p-3 text-left shadow-sm" onClick={() => setOpen(item)}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{item.title}</p>
-                    <p className="text-base-content/60 text-sm">
-                      {item.subjectName} · batas {formatDate(item.dueDate)}{' '}
-                      {!item.submittedAt && item.score === null && <span className={due.late ? 'text-error' : ''}>({due.text})</span>}
-                    </p>
-                  </div>
-                  <span className={`badge ${status.badge}`}>{status.text}</span>
+              <button className="hover:bg-base-200/60 flex w-full items-center gap-4 px-5 py-4 text-left transition-colors duration-150" onClick={() => setOpen(item)}>
+                <span className={`hidden h-12 w-1.5 shrink-0 rounded-full sm:block ${tone.dot}`} aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-base-content/70 text-sm font-medium">{item.subjectName}</p>
+                  <p className="font-semibold">{item.title}</p>
+                  <p className="text-base-content/70 mt-0.5 flex items-center gap-1.5 text-sm">
+                    <CalendarClock size={15} aria-hidden="true" />
+                    Batas {formatDate(item.dueDate)}
+                    {!item.submittedAt && item.score === null && <span className={due.late ? 'text-error font-medium' : ''}>({due.text})</span>}
+                  </p>
                 </div>
+                <StatusBadge tone={status.tone}>{status.text}</StatusBadge>
+                <ChevronRight size={18} className="text-base-content/40 hidden shrink-0 sm:block" aria-hidden="true" />
               </button>
             </li>
           );

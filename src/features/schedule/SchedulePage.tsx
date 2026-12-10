@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { CalendarDays, Plus, Trash2, UserRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
 import { ClassSelect } from '../../components/ClassSelect';
-import { EmptyState, ErrorAlert, ListSkeleton, PageHeader, useToast } from '../../components/feedback';
+import { CardGridSkeleton, ErrorAlert, useToast } from '../../components/feedback';
 import { ConfirmDialog, Modal } from '../../components/Modal';
+import { EmptyState, Field, FilterBar, PageHeader, SectionCard } from '../../components/ui';
 import { DAY_NAMES, isoWeekday, today } from '../../lib/format';
+import { subjectTone } from '../../lib/tone';
 import { useOwnStudents, useSubjects } from '../academic/queries';
 import { isAdmin, isStaff } from '../auth/roles';
 import { useMe } from '../auth/useAuth';
@@ -24,8 +26,8 @@ function ChildClassSelect({ value, onChange }: { value: string; onChange: (class
     if (!value && first) onChange(first);
   }, [value, first, onChange]);
 
-  if (students.isPending) return <ListSkeleton rows={1} />;
-  if (options.length === 0) return <EmptyState>Belum ada siswa yang terhubung dengan akun ini.</EmptyState>;
+  if (students.isPending) return <div className="skeleton h-[2.8125rem] w-full sm:w-72" role="status" aria-label="Memuat" />;
+  if (options.length === 0) return <p className="text-base-content/70">Belum ada siswa yang terhubung dengan akun ini.</p>;
   return (
     <select className="select w-full sm:w-72" aria-label="Kelas" value={value} onChange={(e) => onChange(e.target.value)}>
       {options.map((s) => (
@@ -69,40 +71,51 @@ function AddDialog({ open, classId, onClose, onDone }: { open: boolean; classId:
   }
 
   return (
-    <Modal open={open} title="Tambah jam pelajaran" onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-2">
-        <select className="select w-full" aria-label="Hari" value={day} onChange={(e) => setDay(Number(e.target.value))}>
-          {DAYS.map((d) => (
-            <option key={d} value={d}>
-              {DAY_NAMES[d]}
-            </option>
-          ))}
-        </select>
-        <div className="grid grid-cols-2 gap-2">
-          <input type="time" className="input w-full" aria-label="Jam mulai" value={start} onChange={(e) => setStart(e.target.value)} required />
-          <input type="time" className="input w-full" aria-label="Jam selesai" value={end} onChange={(e) => setEnd(e.target.value)} required />
+    <Modal open={open} title="Tambah jam pelajaran" description="Jam yang bentrok dengan jadwal lain akan ditolak." onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field label="Hari">
+          <select className="select w-full" aria-label="Hari" value={day} onChange={(e) => setDay(Number(e.target.value))}>
+            {DAYS.map((d) => (
+              <option key={d} value={d}>
+                {DAY_NAMES[d]}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Mulai">
+            <input type="time" className="input w-full" aria-label="Jam mulai" value={start} onChange={(e) => setStart(e.target.value)} required />
+          </Field>
+          <Field label="Selesai">
+            <input type="time" className="input w-full" aria-label="Jam selesai" value={end} onChange={(e) => setEnd(e.target.value)} required />
+          </Field>
         </div>
-        <select className="select w-full" aria-label="Mata pelajaran" value={effectiveSubject} onChange={(e) => setSubjectId(e.target.value)}>
-          {subjects.data?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <select className="select w-full" aria-label="Guru" value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
-          <option value="">Guru belum ditentukan</option>
-          {teachers.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.fullName}
-            </option>
-          ))}
-        </select>
+        <Field label="Mata pelajaran">
+          <select className="select w-full" aria-label="Mata pelajaran" value={effectiveSubject} onChange={(e) => setSubjectId(e.target.value)}>
+            {subjects.data?.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Guru">
+          <select className="select w-full" aria-label="Guru" value={teacherId} onChange={(e) => setTeacherId(e.target.value)}>
+            <option value="">Guru belum ditentukan</option>
+            {teachers.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.fullName}
+              </option>
+            ))}
+          </select>
+        </Field>
         {add.error && <ErrorAlert error={add.error} />}
-        <div className="modal-action">
-          <button type="button" className="btn" onClick={onClose}>
+        <div className="modal-action mt-2">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
             Batal
           </button>
           <button className="btn btn-primary" disabled={add.isPending}>
+            {add.isPending && <span className="loading loading-spinner loading-sm" />}
             Simpan
           </button>
         </div>
@@ -141,50 +154,79 @@ export function SchedulePage() {
 
   return (
     <>
-      <PageHeader title="Jadwal pelajaran">
-        {admin && (
-          <button className="btn btn-primary btn-sm" disabled={classId === ''} onClick={() => setAdding(true)}>
-            <Plus size={16} /> Tambah jam
-          </button>
-        )}
-      </PageHeader>
-      <div className="mb-4">{staff ? <ClassSelect value={classId} onChange={setClassId} /> : <ChildClassSelect value={classId} onChange={setClassId} />}</div>
+      <PageHeader
+        title="Jadwal pelajaran"
+        description="Jadwal mingguan per kelas. Hari ini ditandai."
+        icon={CalendarDays}
+        actions={
+          admin && (
+            <button className="btn btn-primary" disabled={classId === ''} onClick={() => setAdding(true)}>
+              <Plus size={18} aria-hidden="true" /> Tambah jam
+            </button>
+          )
+        }
+      />
+      <FilterBar>
+        <Field label={staff ? 'Kelas' : 'Kelas anak'}>{staff ? <ClassSelect value={classId} onChange={setClassId} /> : <ChildClassSelect value={classId} onChange={setClassId} />}</Field>
+      </FilterBar>
 
-      {schedule.isPending && classId !== '' && <ListSkeleton />}
+      {schedule.isPending && classId !== '' && <CardGridSkeleton count={6} />}
       {schedule.error && <ErrorAlert error={schedule.error} />}
-      {schedule.data?.length === 0 && <EmptyState>Jadwal kelas ini belum diisi.</EmptyState>}
+      {schedule.data?.length === 0 && (
+        <SectionCard>
+          <EmptyState icon={CalendarDays} title="Jadwal kelas ini belum diisi" description={admin ? 'Tekan Tambah jam untuk mengisi jadwal.' : 'Admin sekolah belum mengisi jadwal.'} />
+        </SectionCard>
+      )}
 
       {schedule.data && schedule.data.length > 0 && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {DAYS.map((day) => {
             const entries = byDay(day);
-            if (entries.length === 0) return null;
+            const isToday = day === todayDay;
             return (
-              <section key={day} className={`card bg-base-100 shadow-sm ${day === todayDay ? 'ring-primary ring-2' : ''}`} aria-current={day === todayDay ? 'date' : undefined}>
-                <div className="card-body gap-2 p-4">
-                  <h2 className="flex items-center justify-between font-semibold">
+              <section
+                key={day}
+                className={`card bg-base-100 border shadow-sm ${isToday ? 'border-primary ring-primary/20 ring-4' : 'border-base-300'}`}
+                aria-current={isToday ? 'date' : undefined}
+                aria-labelledby={`hari-${day}`}
+              >
+                <div className="border-base-200 flex items-center justify-between gap-2 border-b px-5 py-3">
+                  <h2 id={`hari-${day}`} className="text-lg font-semibold">
                     {DAY_NAMES[day]}
-                    {day === todayDay && <span className="badge badge-primary badge-sm">Hari ini</span>}
                   </h2>
-                  <ul className="flex flex-col gap-2">
+                  {isToday ? (
+                    <span className="badge badge-primary">Hari ini</span>
+                  ) : (
+                    <span className="text-base-content/60 text-sm">{entries.length > 0 ? `${entries.length} jam` : 'Kosong'}</span>
+                  )}
+                </div>
+                {entries.length === 0 ? (
+                  <p className="text-base-content/60 px-5 py-6 text-sm">Tidak ada jam pelajaran.</p>
+                ) : (
+                  <ul className="flex flex-col gap-2 p-3">
                     {entries.map((e) => (
-                      <li key={e.id} className="bg-base-200 rounded-field flex items-start justify-between gap-2 p-2">
-                        <div>
-                          <p className="text-base-content/60 text-xs">
-                            {e.startTime} - {e.endTime}
-                          </p>
-                          <p className="font-medium">{e.subjectName}</p>
-                          {e.teacherName && <p className="text-base-content/60 text-xs">{e.teacherName}</p>}
+                      <li key={e.id} className={`bg-base-200/60 rounded-field flex items-start gap-3 border-l-4 px-3 py-2.5 ${subjectTone(e.subjectName).bar}`}>
+                        <div className="w-14 shrink-0 text-sm leading-tight tabular-nums">
+                          <p className="font-semibold">{e.startTime}</p>
+                          <p className="text-base-content/60">{e.endTime}</p>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="leading-snug font-semibold">{e.subjectName}</p>
+                          {e.teacherName && (
+                            <p className="text-base-content/70 mt-0.5 flex items-center gap-1 text-sm">
+                              <UserRound size={14} aria-hidden="true" /> {e.teacherName}
+                            </p>
+                          )}
                         </div>
                         {admin && (
-                          <button className="btn btn-ghost btn-xs" aria-label={`Hapus ${e.subjectName} ${DAY_NAMES[day]} ${e.startTime}`} onClick={() => setRemoving(e)}>
-                            <Trash2 size={14} />
+                          <button className="btn btn-ghost btn-sm btn-square text-base-content/60 hover:text-error" aria-label={`Hapus ${e.subjectName} ${DAY_NAMES[day]} ${e.startTime}`} onClick={() => setRemoving(e)}>
+                            <Trash2 size={16} aria-hidden="true" />
                           </button>
                         )}
                       </li>
                     ))}
                   </ul>
-                </div>
+                )}
               </section>
             );
           })}

@@ -1,13 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
+import { BookOpen, CalendarClock, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
 import { ClassSelect } from '../../components/ClassSelect';
-import { EmptyState, ErrorAlert, ListSkeleton, PageHeader, useToast } from '../../components/feedback';
+import { CardGridSkeleton, ErrorAlert, useToast } from '../../components/feedback';
 import { Modal } from '../../components/Modal';
+import { EmptyState, Field, FilterBar, PageHeader, SectionCard, StatusBadge } from '../../components/ui';
 import { addDays, dueLabel, formatDate, today } from '../../lib/format';
+import { subjectTone } from '../../lib/tone';
 import { useSubjects } from '../academic/queries';
 import { canTeach } from '../auth/roles';
 import { useMe } from '../auth/useAuth';
@@ -38,28 +40,33 @@ function CreateDialog({ open, classId, onClose, onDone }: { open: boolean; class
   }
 
   return (
-    <Modal open={open} title="Buat tugas atau PR" onClose={onClose}>
-      <form onSubmit={submit} className="flex flex-col gap-2">
-        <select className="select w-full" aria-label="Mata pelajaran" value={effectiveSubject} onChange={(e) => setSubjectId(e.target.value)}>
-          {subjects.data?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        <input className="input w-full" placeholder="Judul tugas" aria-label="Judul tugas" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} required />
-        <textarea className="textarea w-full" rows={3} placeholder="Petunjuk pengerjaan" aria-label="Petunjuk" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
-        <fieldset className="fieldset">
-          <legend className="fieldset-legend">Batas pengumpulan</legend>
-          <input type="date" className="input w-full" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
-        </fieldset>
+    <Modal open={open} title="Buat tugas atau PR" description="Siswa dan orang tua langsung melihat tugas ini." onClose={onClose}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <Field label="Mata pelajaran">
+          <select className="select w-full" aria-label="Mata pelajaran" value={effectiveSubject} onChange={(e) => setSubjectId(e.target.value)}>
+            {subjects.data?.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Judul">
+          <input className="input w-full" placeholder="Contoh: PR Pecahan halaman 24" aria-label="Judul tugas" maxLength={150} value={title} onChange={(e) => setTitle(e.target.value)} required />
+        </Field>
+        <Field label="Petunjuk pengerjaan">
+          <textarea className="textarea w-full" rows={3} aria-label="Petunjuk" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <Field label="Batas pengumpulan">
+          <input type="date" className="input w-full" aria-label="Batas pengumpulan" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required />
+        </Field>
         {create.error && <ErrorAlert error={create.error} />}
-        <div className="modal-action">
-          <button type="button" className="btn" onClick={onClose}>
+        <div className="modal-action mt-2">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
             Batal
           </button>
           <button className="btn btn-primary" disabled={create.isPending || classId === ''}>
-            {create.isPending && <span className="loading loading-spinner" />}
+            {create.isPending && <span className="loading loading-spinner loading-sm" />}
             Simpan tugas
           </button>
         </div>
@@ -83,40 +90,71 @@ export function AssignmentsPage() {
 
   return (
     <>
-      <PageHeader title="Tugas dan PR">
-        {writable && (
-          <button className="btn btn-primary btn-sm" disabled={classId === ''} onClick={() => setCreating(true)}>
-            <Plus size={16} /> Buat tugas
-          </button>
+      <PageHeader
+        title="Tugas dan PR"
+        description="Beri tugas, pantau pengumpulan, dan beri nilai."
+        icon={BookOpen}
+        actions={
+          writable && (
+            <button className="btn btn-primary" disabled={classId === ''} onClick={() => setCreating(true)}>
+              <Plus size={18} aria-hidden="true" /> Buat tugas
+            </button>
+          )
+        }
+      />
+      <FilterBar>
+        <Field label="Kelas">
+          <ClassSelect value={classId} onChange={setClassId} />
+        </Field>
+        {list.data && list.data.length > 0 && (
+          <p className="text-base-content/70 sm:ml-auto sm:self-center">{list.data.length} tugas</p>
         )}
-      </PageHeader>
-      <div className="mb-4">
-        <ClassSelect value={classId} onChange={setClassId} />
-      </div>
+      </FilterBar>
 
-      {list.isPending && classId !== '' && <ListSkeleton />}
+      {list.isPending && classId !== '' && <CardGridSkeleton />}
       {list.error && <ErrorAlert error={list.error} />}
-      {list.data?.length === 0 && <EmptyState>Belum ada tugas untuk kelas ini.</EmptyState>}
+      {list.data?.length === 0 && (
+        <SectionCard>
+          <EmptyState icon={BookOpen} title="Belum ada tugas untuk kelas ini" description={writable ? 'Tekan tombol di kanan atas untuk memberi tugas atau PR pertama.' : undefined} />
+        </SectionCard>
+      )}
 
-      <ul className="flex flex-col gap-2">
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {list.data?.map((a) => {
           const due = dueLabel(a.dueDate);
+          const tone = subjectTone(a.subjectName);
+          const percent = Math.round((a.submittedCount / Math.max(a.studentCount, 1)) * 100);
+          const daysLeft = due.late ? -1 : due.text === 'hari ini' ? 0 : 1;
           return (
             <li key={a.id}>
-              <Link to={`/tugas/${a.id}`} className="bg-base-100 rounded-box block p-3 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="font-medium">{a.title}</p>
-                    <p className="text-base-content/60 text-sm">
-                      {a.subjectName} · batas {formatDate(a.dueDate)}{' '}
-                      <span className={due.late ? 'text-error' : ''}>({due.text})</span>
-                    </p>
+              <Link
+                to={`/tugas/${a.id}`}
+                className="card bg-base-100 border-base-300 hover:border-primary/40 h-full border shadow-sm transition-colors duration-150 hover:shadow-md"
+              >
+                <div className="flex h-full flex-col gap-3 p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`badge border-0 font-medium ${tone.soft}`}>{a.subjectName}</span>
+                    {daysLeft < 0 ? (
+                      <StatusBadge tone="error">Lewat batas</StatusBadge>
+                    ) : daysLeft === 0 ? (
+                      <StatusBadge tone="warning">Hari ini</StatusBadge>
+                    ) : null}
                   </div>
-                  <span className="badge badge-ghost">
-                    {a.submittedCount}/{a.studentCount} mengumpulkan
-                  </span>
+                  <p className="text-lg leading-snug font-semibold">{a.title}</p>
+                  <p className="text-base-content/70 flex items-center gap-2 text-sm">
+                    <CalendarClock size={16} aria-hidden="true" />
+                    Batas {formatDate(a.dueDate)} <span className={due.late ? 'text-error font-medium' : ''}>({due.text})</span>
+                  </p>
+                  <div className="mt-auto pt-2">
+                    <div className="mb-1.5 flex justify-between text-sm">
+                      <span className="text-base-content/70">Mengumpulkan</span>
+                      <span className="font-semibold tabular-nums">
+                        {a.submittedCount}/{a.studentCount}
+                      </span>
+                    </div>
+                    <progress className="progress progress-primary h-2 w-full" value={percent} max={100} aria-label={`${percent} persen mengumpulkan`} />
+                  </div>
                 </div>
-                <progress className="progress progress-primary mt-2 w-full" value={a.submittedCount} max={Math.max(a.studentCount, 1)} aria-hidden="true" />
               </Link>
             </li>
           );
