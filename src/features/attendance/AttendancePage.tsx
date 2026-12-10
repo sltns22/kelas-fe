@@ -59,6 +59,8 @@ export function AttendancePage() {
   }
 
   const recorded = lines.data?.filter((l) => l.status !== null).length ?? 0;
+  const counts: Record<Status, number> = { hadir: 0, izin: 0, sakit: 0, alpa: 0 };
+  for (const line of lines.data ?? []) counts[statusOf(line.studentId, line.status)]++;
 
   return (
     <>
@@ -90,6 +92,13 @@ export function AttendancePage() {
               ? 'Belum disimpan untuk tanggal ini. Semua siswa diisi Hadir. Ubah yang tidak hadir, lalu simpan.'
               : `${recorded} dari ${lines.data.length} siswa sudah tercatat.`}
           </p>
+          <div className="mb-3 flex flex-wrap gap-2" aria-live="polite">
+            {STATUSES.map((s) => (
+              <span key={s.value} className={`badge ${counts[s.value] > 0 ? s.active.replace('btn-', 'badge-') : 'badge-ghost'}`}>
+                {s.label} {counts[s.value]}
+              </span>
+            ))}
+          </div>
           <ul className="bg-base-100 rounded-box divide-base-200 divide-y shadow-sm">
             {lines.data.map((line) => {
               const current = statusOf(line.studentId, line.status);
@@ -118,10 +127,12 @@ export function AttendancePage() {
             })}
           </ul>
           {writable && (
-            <button className="btn btn-primary mt-4 w-full sm:w-auto" onClick={submit} disabled={save.isPending}>
-              {save.isPending && <span className="loading loading-spinner" />}
-              Simpan absensi
-            </button>
+            <div className="sticky bottom-20 z-[5] mt-4 lg:static">
+              <button className="btn btn-primary w-full shadow-lg sm:w-auto" onClick={submit} disabled={save.isPending}>
+                {save.isPending && <span className="loading loading-spinner" />}
+                Simpan absensi
+              </button>
+            </div>
           )}
         </>
       )}

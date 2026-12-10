@@ -8,27 +8,65 @@
   name: 'kelas';
   default: true;
   color-scheme: light;
-  --color-base-100: oklch(98% 0.005 250);
-  --color-base-200: oklch(95% 0.008 250);
-  --color-base-300: oklch(90% 0.01 250);
-  --color-base-content: oklch(25% 0.02 250);
-  --color-primary: oklch(55% 0.2 260);
-  --color-primary-content: oklch(98% 0.01 260);
-  --color-secondary: oklch(70% 0.15 160);
-  --color-secondary-content: oklch(20% 0.05 160);
+  --color-base-100: oklch(100% 0 0);
+  --color-base-200: oklch(97% 0.006 250);
+  --color-base-300: oklch(92% 0.01 250);
+  --color-base-content: oklch(24% 0.02 250);
+  --color-primary: oklch(52% 0.19 262);
+  --color-primary-content: oklch(98% 0.01 262);
+  --color-secondary: oklch(66% 0.14 165);
+  --color-secondary-content: oklch(20% 0.05 165);
   --color-accent: oklch(75% 0.15 80);
   --color-accent-content: oklch(25% 0.05 80);
-  --color-neutral: oklch(30% 0.03 250);
+  --color-neutral: oklch(32% 0.03 255);
   --color-neutral-content: oklch(97% 0.005 250);
-  --color-info: oklch(70% 0.14 230);
-  --color-info-content: oklch(20% 0.05 230);
-  --color-success: oklch(70% 0.17 150);
-  --color-success-content: oklch(20% 0.05 150);
+  --color-info: oklch(66% 0.14 235);
+  --color-info-content: oklch(18% 0.05 235);
+  --color-success: oklch(64% 0.16 150);
+  --color-success-content: oklch(16% 0.05 150);
   --color-warning: oklch(80% 0.16 85);
-  --color-warning-content: oklch(25% 0.06 85);
-  --color-error: oklch(65% 0.22 25);
+  --color-warning-content: oklch(24% 0.06 85);
+  --color-error: oklch(60% 0.21 25);
   --color-error-content: oklch(98% 0.01 25);
   --radius-selector: 0.5rem;
   --radius-field: 0.5rem;
-  --radius-box: 0.75rem;
+  --radius-box: 0.875rem;
+  /* Variabel ini wajib ada. Tanpa --border, kolom isian dan tombol tampil tanpa garis. */
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/*
+ * Lencana dan peringatan "soft" memakai warna utamanya sebagai teks. Untuk kuning dan hijau
+ * kontras terhadap latar muda terlalu rendah. Teks digelapkan agar terbaca (WCAG AA).
+ */
+.badge-warning.badge-soft,
+.alert-warning.alert-soft {
+  color: color-mix(in oklab, var(--color-warning) 35%, black);
+}
+.badge-success.badge-soft,
+.alert-success.alert-soft {
+  color: color-mix(in oklab, var(--color-success) 50%, black);
+}
+.badge-info.badge-soft,
+.alert-info.alert-soft {
+  color: color-mix(in oklab, var(--color-info) 50%, black);
+}
+.badge-error.badge-soft,
+.alert-error.alert-soft {
+  color: color-mix(in oklab, var(--color-error) 60%, black);
+}
+
+/* Judul rapor dan tabel saat dicetak: tanpa bayangan, hitam di atas putih. */
+@media print {
+  body {
+    background: white;
+  }
+  .card,
+  article {
+    box-shadow: none;
+  }
 }

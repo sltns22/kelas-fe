@@ -176,6 +176,16 @@ export function ReportPage() {
         </div>
       ) : null}
       <p className={canEditNote ? 'hidden print:block' : ''}>{data.homeroomNote ?? '-'}</p>
+
+      {/* Kolom tanda tangan hanya muncul pada hasil cetak. */}
+      <div className="mt-10 hidden grid-cols-3 gap-8 text-center print:grid">
+        {['Orang tua/wali', 'Wali kelas', 'Kepala sekolah'].map((label) => (
+          <div key={label}>
+            <p>{label}</p>
+            <div className="mt-20 border-b border-black" />
+          </div>
+        ))}
+      </div>
       {toast}
     </article>
   );

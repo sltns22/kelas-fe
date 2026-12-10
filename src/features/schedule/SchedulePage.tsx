@@ -6,7 +6,7 @@ import { unwrap } from '../../api/http';
 import { ClassSelect } from '../../components/ClassSelect';
 import { EmptyState, ErrorAlert, ListSkeleton, PageHeader, useToast } from '../../components/feedback';
 import { ConfirmDialog, Modal } from '../../components/Modal';
-import { DAY_NAMES } from '../../lib/format';
+import { DAY_NAMES, isoWeekday, today } from '../../lib/format';
 import { useOwnStudents, useSubjects } from '../academic/queries';
 import { isAdmin, isStaff } from '../auth/roles';
 import { useMe } from '../auth/useAuth';
@@ -137,6 +137,7 @@ export function SchedulePage() {
   });
 
   const byDay = (day: number): Entry[] => schedule.data?.filter((e) => e.dayOfWeek === day) ?? [];
+  const todayDay = isoWeekday(today());
 
   return (
     <>
@@ -159,9 +160,12 @@ export function SchedulePage() {
             const entries = byDay(day);
             if (entries.length === 0) return null;
             return (
-              <section key={day} className="card bg-base-100 shadow-sm">
+              <section key={day} className={`card bg-base-100 shadow-sm ${day === todayDay ? 'ring-primary ring-2' : ''}`} aria-current={day === todayDay ? 'date' : undefined}>
                 <div className="card-body gap-2 p-4">
-                  <h2 className="font-semibold">{DAY_NAMES[day]}</h2>
+                  <h2 className="flex items-center justify-between font-semibold">
+                    {DAY_NAMES[day]}
+                    {day === todayDay && <span className="badge badge-primary badge-sm">Hari ini</span>}
+                  </h2>
                   <ul className="flex flex-col gap-2">
                     {entries.map((e) => (
                       <li key={e.id} className="bg-base-200 rounded-field flex items-start justify-between gap-2 p-2">

@@ -92,7 +92,7 @@ const toast = (page, text) => page.getByRole('status').filter({ hasText: text })
   await step('guru: tugas, detail, nilai tugas', page, async () => {
     await page.goto(`${BASE}/tugas`);
     await page.getByText('PR Pecahan halaman 24').click();
-    await page.getByRole('heading', { name: 'Pengumpulan tugas' }).waitFor();
+    await page.getByRole('heading', { name: 'PR Pecahan halaman 24' }).waitFor();
     const card = page.getByRole('listitem').filter({ hasText: 'Bunga Citra' });
     await card.getByLabel('Nilai Bunga Citra').fill('85');
     await card.getByRole('button', { name: 'Simpan' }).click();
@@ -203,7 +203,7 @@ let newPassword = '';
     await login(page, 'admin');
     await page.goto(`${BASE}/kelola`);
     await page.getByRole('tab', { name: 'Pengguna' }).click();
-    await page.getByText('Bu Sari (Wali Kelas 4A)').waitFor();
+    await page.getByText('Bu Sari', { exact: true }).first().waitFor();
     await page.getByRole('button', { name: /Buat akun/ }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('ID pengguna').fill('guru9');

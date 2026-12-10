@@ -137,7 +137,7 @@ export function GradesPage() {
                     ))}
                     <td>
                       {row.finalScore === null ? (
-                        <span className="text-base-content/50">belum lengkap</span>
+                        <span className="text-base-content/50 text-xs whitespace-nowrap">belum lengkap</span>
                       ) : (
                         <span className="font-semibold">{row.finalScore}</span>
                       )}
@@ -150,14 +150,12 @@ export function GradesPage() {
           <p className="text-base-content/60 mt-2 text-sm">
             Nilai akhir = Harian 40% + UTS 30% + UAS 30%. Kolom yang dikosongkan bukan nol.
           </p>
-          <button
-            className="btn btn-primary mt-4 w-full sm:w-auto"
-            disabled={!dirty || save.isPending}
-            onClick={() => save.mutate()}
-          >
-            {save.isPending && <span className="loading loading-spinner" />}
-            Simpan nilai
-          </button>
+          <div className="sticky bottom-20 z-[5] mt-4 lg:static">
+            <button className="btn btn-primary w-full shadow-lg sm:w-auto" disabled={!dirty || save.isPending} onClick={() => save.mutate()}>
+              {save.isPending && <span className="loading loading-spinner" />}
+              {dirty ? 'Simpan nilai' : 'Belum ada perubahan'}
+            </button>
+          </div>
         </>
       )}
       {toast}

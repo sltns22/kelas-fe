@@ -8,6 +8,12 @@ export function today(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: SCHOOL_TIMEZONE });
 }
 
+/** Hari dalam pekan: 1 = Senin ... 7 = Minggu. */
+export function isoWeekday(isoDate: string): number {
+  const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  return day === 0 ? 7 : day;
+}
+
 export function addDays(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);

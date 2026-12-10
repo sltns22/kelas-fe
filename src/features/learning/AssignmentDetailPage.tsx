@@ -4,7 +4,7 @@ import { Link, useParams } from 'react-router';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
 import { EmptyState, ErrorAlert, ListSkeleton, PageHeader, useToast } from '../../components/feedback';
-import { formatDateTime } from '../../lib/format';
+import { dueLabel, formatDate, formatDateTime } from '../../lib/format';
 import { canTeach } from '../auth/roles';
 import { useMe } from '../auth/useAuth';
 
@@ -43,6 +43,7 @@ function GradeRow({ assignmentId, line, writable, onSaved }: { assignmentId: str
       setLocalError(null);
       onSaved();
       void queryClient.invalidateQueries({ queryKey: ['submissions', assignmentId] });
+      void queryClient.invalidateQueries({ queryKey: ['assignments'] });
     },
     onError: (err) => setLocalError(err.message),
   });
@@ -90,14 +91,38 @@ export function AssignmentDetailPage() {
     queryKey: ['submissions', id],
     queryFn: () => unwrap(api.GET('/api/assignments/{id}/submissions', { params: { path: { id } } })),
   });
+  const detail = useQuery({
+    queryKey: ['assignment', id],
+    queryFn: () => unwrap(api.GET('/api/assignments/{id}', { params: { path: { id } } })),
+  });
+  const due = detail.data ? dueLabel(detail.data.dueDate) : null;
+  const graded = submissions.data?.filter((s) => s.score !== null).length ?? 0;
 
   return (
     <>
-      <PageHeader title="Pengumpulan tugas">
+      <PageHeader title={detail.data?.title ?? 'Pengumpulan tugas'}>
         <Link className="btn btn-sm" to="/tugas">
           Kembali
         </Link>
       </PageHeader>
+      {detail.data && due && (
+        <div className="bg-base-100 rounded-box mb-4 p-4 shadow-sm">
+          <p className="text-base-content/70 text-sm">
+            {detail.data.subjectName} · {detail.data.className} · batas {formatDate(detail.data.dueDate)}{' '}
+            <span className={due.late ? 'text-error' : ''}>({due.text})</span>
+          </p>
+          {detail.data.description && <p className="mt-2 whitespace-pre-line">{detail.data.description}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <span className="badge badge-ghost">
+              {detail.data.submittedCount}/{detail.data.studentCount} mengumpulkan
+            </span>
+            <span className="badge badge-ghost">
+              {graded}/{detail.data.studentCount} dinilai
+            </span>
+          </div>
+        </div>
+      )}
+      {detail.error && <ErrorAlert error={detail.error} />}
       {submissions.isPending && <ListSkeleton />}
       {submissions.error && <ErrorAlert error={submissions.error} />}
       {submissions.data?.length === 0 && <EmptyState>Belum ada siswa di kelas ini.</EmptyState>}

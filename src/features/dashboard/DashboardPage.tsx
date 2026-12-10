@@ -41,7 +41,9 @@ function AttendanceToday() {
                 </span>
               )}
             </div>
-            <progress className="progress progress-success mt-2 w-full" value={recorded === 0 ? 0 : percent} max={100} aria-label={`Kehadiran ${c.className} ${percent} persen`} />
+            {recorded > 0 && (
+              <progress className="progress progress-success mt-2 w-full" value={percent} max={100} aria-label={`Kehadiran ${c.className} ${percent} persen`} />
+            )}
           </li>
         );
       })}
@@ -69,8 +71,8 @@ function StaffSummary() {
   return (
     <>
       {canPublishReports(me.roles) && <PendingLeave />}
-      <div className="mb-4 flex flex-wrap gap-2">
-        <Link className="btn btn-primary" to="/absensi">Isi absensi hari ini</Link>
+      <div className="mb-6 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <Link className="btn btn-primary col-span-2 sm:col-span-1" to="/absensi">Isi absensi hari ini</Link>
         {canTeach(me.roles) && <Link className="btn" to="/nilai">Isi nilai</Link>}
         {canTeach(me.roles) && <Link className="btn" to="/tugas">Tugas dan PR</Link>}
       </div>
