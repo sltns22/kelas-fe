@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { errorMessage } from '../api/http';
 
 export function Loading() {
   return (
     <div className="flex justify-center p-8" role="status" aria-label="Memuat">
       <span className="loading loading-spinner loading-lg" />
+    </div>
+  );
+}
+
+/** Kerangka daftar saat memuat. Lebih tenang dibanding spinner untuk daftar panjang. */
+export function ListSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="flex flex-col gap-2" role="status" aria-label="Memuat">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton h-16 w-full" />
+      ))}
     </div>
   );
 }
@@ -22,6 +33,9 @@ export function EmptyState({ children }: { children: ReactNode }) {
 }
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+  useEffect(() => {
+    document.title = `${title} · KELAS`;
+  }, [title]);
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
       <h1 className="text-2xl font-semibold">{title}</h1>
@@ -54,4 +68,34 @@ export function useToast() {
   ) : null;
 
   return { show, toast };
+}
+
+interface BoundaryState {
+  failed: boolean;
+}
+
+/** Menangkap galat tampilan agar pengguna tidak melihat layar putih. */
+export class ErrorBoundary extends Component<{ children: ReactNode }, BoundaryState> {
+  override state: BoundaryState = { failed: false };
+
+  static getDerivedStateFromError(): BoundaryState {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Galat tampilan', error, info.componentStack);
+  }
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-4 text-center">
+        <h1 className="text-2xl font-semibold">Terjadi kesalahan</h1>
+        <p className="text-base-content/70">Muat ulang halaman. Data yang sudah disimpan tidak hilang.</p>
+        <button className="btn btn-primary" onClick={() => window.location.reload()}>
+          Muat ulang
+        </button>
+      </main>
+    );
+  }
 }

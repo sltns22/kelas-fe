@@ -1,39 +1,66 @@
 import { createBrowserRouter, Link } from 'react-router';
 import { AppShell } from './components/AppShell';
 import { Loading } from './components/feedback';
+import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireAuth } from './features/auth/RequireAuth';
+import { RequireRole } from './features/auth/RequireRole';
+import { canTeach, isAdmin, isStaff } from './features/auth/roles';
 
 function NotFound() {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-4">
       <h1 className="text-2xl font-semibold">Halaman tidak ditemukan</h1>
-      <Link className="btn btn-primary" to="/">
-        Ke beranda
-      </Link>
+      <Link className="btn btn-primary" to="/">Ke beranda</Link>
     </main>
   );
 }
 
-/** Halaman dimuat saat dibuka agar unduhan awal kecil di HP dan jaringan lambat. */
+const notStaff = (roles: Parameters<typeof isStaff>[0]) => !isStaff(roles);
+
+/**
+ * Halaman dimuat saat dibuka agar unduhan awal kecil di HP dan jaringan lambat.
+ * Pembatasan per peran di sini hanya kenyamanan tampilan; server tetap memeriksa izin.
+ */
 export const router = createBrowserRouter([
   { path: '/masuk', element: <LoginPage /> },
   {
     element: <RequireAuth />,
     children: [
+      { path: 'ganti-sandi', element: <ChangePasswordPage /> },
       {
         element: <AppShell />,
         hydrateFallbackElement: <Loading />,
         children: [
           { index: true, lazy: async () => ({ Component: (await import('./features/dashboard/DashboardPage')).DashboardPage }) },
-          { path: 'absensi', lazy: async () => ({ Component: (await import('./features/attendance/AttendancePage')).AttendancePage }) },
-          { path: 'nilai', lazy: async () => ({ Component: (await import('./features/grading/GradesPage')).GradesPage }) },
-          { path: 'rapor', lazy: async () => ({ Component: (await import('./features/grading/ReportsPage')).ReportsPage }) },
-          { path: 'rapor/:studentId', lazy: async () => ({ Component: (await import('./features/grading/ReportPage')).ReportPage }) },
-          { path: 'anak', lazy: async () => ({ Component: (await import('./features/parent/ChildrenPage')).ChildrenPage }) },
-          { path: 'anak/:id', lazy: async () => ({ Component: (await import('./features/parent/ChildPage')).ChildPage }) },
+          { path: 'izin', lazy: async () => ({ Component: (await import('./features/leave/LeavePage')).LeavePage }) },
+          { path: 'jadwal', lazy: async () => ({ Component: (await import('./features/schedule/SchedulePage')).SchedulePage }) },
           { path: 'pengumuman', lazy: async () => ({ Component: (await import('./features/announcement/AnnouncementsPage')).AnnouncementsPage }) },
-          { path: 'kelola', lazy: async () => ({ Component: (await import('./features/admin/AdminPage')).AdminPage }) },
+          { path: 'rapor/:studentId', lazy: async () => ({ Component: (await import('./features/grading/ReportPage')).ReportPage }) },
+          {
+            element: <RequireRole allow={isStaff} />,
+            children: [
+              { path: 'absensi', lazy: async () => ({ Component: (await import('./features/attendance/AttendancePage')).AttendancePage }) },
+              { path: 'tugas', lazy: async () => ({ Component: (await import('./features/learning/AssignmentsPage')).AssignmentsPage }) },
+              { path: 'tugas/:id', lazy: async () => ({ Component: (await import('./features/learning/AssignmentDetailPage')).AssignmentDetailPage }) },
+              { path: 'rapor', lazy: async () => ({ Component: (await import('./features/grading/ReportsPage')).ReportsPage }) },
+            ],
+          },
+          {
+            element: <RequireRole allow={canTeach} />,
+            children: [{ path: 'nilai', lazy: async () => ({ Component: (await import('./features/grading/GradesPage')).GradesPage }) }],
+          },
+          {
+            element: <RequireRole allow={notStaff} />,
+            children: [
+              { path: 'anak', lazy: async () => ({ Component: (await import('./features/parent/ChildrenPage')).ChildrenPage }) },
+              { path: 'anak/:id', lazy: async () => ({ Component: (await import('./features/parent/ChildPage')).ChildPage }) },
+            ],
+          },
+          {
+            element: <RequireRole allow={isAdmin} />,
+            children: [{ path: 'kelola', lazy: async () => ({ Component: (await import('./features/admin/AdminPage')).AdminPage }) }],
+          },
         ],
       },
     ],
