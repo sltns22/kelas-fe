@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     port: 5173,
     // Satu asal (origin) dengan API, sama seperti di server sekolah (Caddy).
-    proxy: { '/api': 'http://127.0.0.1:3000' },
+    // changeOrigin false: header Host tetap localhost:5173, sama dengan Origin dari browser.
+    // Pemeriksaan asal di API membandingkan keduanya.
+    proxy: { '/api': { target: 'http://127.0.0.1:3000', changeOrigin: false } },
   },
 });
