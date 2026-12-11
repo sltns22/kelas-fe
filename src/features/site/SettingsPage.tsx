@@ -8,7 +8,7 @@ import { useUnsavedGuard } from '../../components/UnsavedGuard';
 import { Field, SaveBar, SectionCard } from '../../components/ui';
 import { ImageField } from './ImageField';
 import { siteKeys, useRefreshSite, useSiteSettings, type MediaRef, type SiteSettings } from './queries';
-import { counter, emailError, phoneError, urlError } from './validate';
+import { counter, emailError, parseYear, phoneError, urlError, yearError } from './validate';
 
 type Form = Omit<SiteSettings, 'heroMediaId'>;
 
@@ -41,7 +41,7 @@ function SettingsForm({ initial }: { initial: Form }) {
   const [tried, setTried] = useState(false);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const text = (key: Exclude<keyof Form, 'ppdbOpen' | 'heroMedia'>) => ({
+  const text = (key: Exclude<keyof Form, 'ppdbOpen' | 'heroMedia' | 'foundedYear'>) => ({
     value: form[key],
     onChange: (e: { target: { value: string } }) => set(key, e.target.value),
   });
@@ -55,6 +55,7 @@ function SettingsForm({ initial }: { initial: Form }) {
     facebookUrl: urlError(form.facebookUrl),
     instagramUrl: urlError(form.instagramUrl),
     youtubeUrl: urlError(form.youtubeUrl),
+    foundedYear: yearError(form.foundedYear, new Date().getFullYear()),
   };
   const invalid = Object.values(errors).filter(Boolean).length;
   const guard = useUnsavedGuard(changes > 0);
@@ -93,6 +94,21 @@ function SettingsForm({ initial }: { initial: Form }) {
             </Field>
             <Field label="Tagline" hint={`Muncul di bawah nama sekolah dan saat tautan website dibagikan. ${counter(form.tagline, 160)}`}>
               <input className="input w-full" maxLength={160} placeholder="Contoh: Sekolah ramah anak di kaki bukit" {...text('tagline')} />
+            </Field>
+            <Field
+              label="Tahun berdiri sekolah"
+              error={errors.foundedYear}
+              hint="Opsional. Bila diisi, beranda menampilkan berapa tahun sekolah sudah melayani."
+            >
+              <input
+                className={`input w-full sm:w-40 ${errors.foundedYear ? 'input-error' : ''}`}
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="Contoh: 1982"
+                aria-invalid={Boolean(errors.foundedYear)}
+                value={form.foundedYear ?? ''}
+                onChange={(e) => set('foundedYear', parseYear(e.target.value))}
+              />
             </Field>
           </div>
           <ImageField label="Gambar utama" value={form.heroMedia} onChange={(m: MediaRef | null) => set('heroMedia', m)} hint="Foto mendatar, misalnya gedung sekolah atau kegiatan bersama." />

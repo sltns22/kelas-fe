@@ -2604,6 +2604,8 @@ export interface paths {
                             instagramUrl: string;
                             youtubeUrl: string;
                             ppdbOpen: boolean;
+                            /** @default null */
+                            foundedYear: number | null;
                             heroMedia: {
                                 /** Format: uuid */
                                 id: string;
@@ -2641,6 +2643,8 @@ export interface paths {
                         instagramUrl: string;
                         youtubeUrl: string;
                         ppdbOpen: boolean;
+                        /** @default null */
+                        foundedYear?: number | null;
                     };
                 };
             };
@@ -2666,6 +2670,8 @@ export interface paths {
                             instagramUrl: string;
                             youtubeUrl: string;
                             ppdbOpen: boolean;
+                            /** @default null */
+                            foundedYear: number | null;
                             heroMedia: {
                                 /** Format: uuid */
                                 id: string;
@@ -3608,7 +3614,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Data beranda: pengaturan, berita terbaru, kegiatan terbaru, prestasi */
+        /** Data beranda: pengaturan, berita terbaru, kegiatan terbaru, prestasi, dan angka agregat */
         get: {
             parameters: {
                 query?: never;
@@ -3652,6 +3658,7 @@ export interface paths {
                                 instagramUrl: string;
                                 youtubeUrl: string;
                                 ppdbOpen: boolean;
+                                foundedYear: number | null;
                             };
                             posts: {
                                 /** Format: uuid */
@@ -3707,6 +3714,13 @@ export interface paths {
                                     height: number;
                                 } | null;
                             }[];
+                            stats: {
+                                students: number;
+                                staff: number;
+                                achievements: number;
+                                albums: number;
+                                posts: number;
+                            };
                         };
                     };
                 };
@@ -3771,6 +3785,7 @@ export interface paths {
                                 instagramUrl: string;
                                 youtubeUrl: string;
                                 ppdbOpen: boolean;
+                                foundedYear: number | null;
                             };
                         };
                     };

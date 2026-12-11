@@ -26,5 +26,19 @@ export function phoneError(value: string): string | null {
   return digits.length >= 8 && digits.length <= 15 ? null : 'Nomor terlalu pendek atau terlalu panjang.';
 }
 
+export const MIN_FOUNDED_YEAR = 1800;
+
+/** Isian tahun: hanya angka, paling banyak 4 digit. Kosong berarti tidak diisi. */
+export function parseYear(value: string): number | null {
+  const digits = value.replace(/\D/g, '').slice(0, 4);
+  return digits === '' ? null : Number(digits);
+}
+
+/** Tahun berdiri boleh kosong. Bila diisi: 1800 sampai tahun ini (server menerima sampai 2100). */
+export function yearError(year: number | null, currentYear: number): string | null {
+  if (year === null) return null;
+  return year >= MIN_FOUNDED_YEAR && year <= currentYear ? null : `Isi tahun antara ${MIN_FOUNDED_YEAR} dan ${currentYear}, atau kosongkan.`;
+}
+
 /** Teks sisa karakter untuk petunjuk isian. */
 export const counter = (value: string, max: number) => `${value.length}/${max}`;
