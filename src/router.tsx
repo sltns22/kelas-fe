@@ -6,7 +6,7 @@ import { ChangePasswordPage } from './features/auth/ChangePasswordPage';
 import { LoginPage } from './features/auth/LoginPage';
 import { RequireAuth } from './features/auth/RequireAuth';
 import { RequireRole } from './features/auth/RequireRole';
-import { canTeach, isAdmin, isStaff } from './features/auth/roles';
+import { canManageSite, canTeach, isAdmin, isStaff } from './features/auth/roles';
 
 function NotFound() {
   return (
@@ -70,6 +70,26 @@ export const router = createBrowserRouter([
           {
             element: <RequireRole allow={isAdmin} />,
             children: [{ path: 'kelola', lazy: async () => ({ Component: (await import('./features/admin/AdminPage')).AdminPage }) }],
+          },
+          {
+            element: <RequireRole allow={canManageSite} />,
+            children: [
+              {
+                path: 'situs',
+                lazy: async () => ({ Component: (await import('./features/site/SiteLayout')).SiteLayout }),
+                children: [
+                  { index: true, lazy: async () => ({ Component: (await import('./features/site/OverviewPage')).OverviewPage }) },
+                  { path: 'beranda', lazy: async () => ({ Component: (await import('./features/site/SettingsPage')).SettingsPage }) },
+                  { path: 'halaman', lazy: async () => ({ Component: (await import('./features/site/PagesPage')).PagesPage }) },
+                  { path: 'berita', lazy: async () => ({ Component: (await import('./features/site/PostsPage')).PostsPage }) },
+                  { path: 'berita/:id', lazy: async () => ({ Component: (await import('./features/site/PostEditPage')).PostEditPage }) },
+                  { path: 'kegiatan', lazy: async () => ({ Component: (await import('./features/site/AlbumsPage')).AlbumsPage }) },
+                  { path: 'kegiatan/:id', lazy: async () => ({ Component: (await import('./features/site/AlbumEditPage')).AlbumEditPage }) },
+                  { path: 'guru', lazy: async () => ({ Component: (await import('./features/site/StaffPage')).StaffPage }) },
+                  { path: 'prestasi', lazy: async () => ({ Component: (await import('./features/site/AchievementsPage')).AchievementsPage }) },
+                ],
+              },
+            ],
           },
         ],
       },

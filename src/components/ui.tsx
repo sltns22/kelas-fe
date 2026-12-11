@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { CircleAlert, type LucideIcon } from 'lucide-react';
 import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { avatarTone, initials, scoreBand, type Tone } from '../lib/tone';
@@ -211,13 +211,20 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
   );
 }
 
-/** Label yang terlihat di atas isian. */
-export function Field({ label, hint, children, className = '' }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
+/** Label yang terlihat di atas isian. `error` menggantikan petunjuk dan berwarna merah. */
+export function Field({ label, hint, error, children, className = '' }: { label: string; hint?: ReactNode; error?: string | null; children: ReactNode; className?: string }) {
   return (
     <label className={`flex flex-col gap-1.5 ${className}`}>
       <span className="text-base-content/80 text-sm font-medium">{label}</span>
       {children}
-      {hint && <span className="text-base-content/70 text-sm">{hint}</span>}
+      {error ? (
+        <span className="text-error flex items-start gap-1.5 text-sm font-medium">
+          <CircleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {error}
+        </span>
+      ) : (
+        hint && <span className="text-base-content/70 text-sm">{hint}</span>
+      )}
     </label>
   );
 }

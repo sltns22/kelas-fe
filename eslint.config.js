@@ -17,6 +17,11 @@ export default tseslint.config(
   {
     // Skrip Node sekali jalan.
     files: ['scripts/**/*.mjs', 'e2e/**/*.mjs'],
-    languageOptions: { globals: readonly(['Buffer', 'console', 'process']) },
+    languageOptions: { globals: readonly(['Buffer', 'console', 'process', 'setTimeout']) },
+  },
+  {
+    // Fungsi di dalam page.evaluate() berjalan di browser.
+    files: ['e2e/**/*.mjs'],
+    languageOptions: { globals: readonly(['document', 'window']) },
   },
 );

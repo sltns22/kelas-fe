@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, RotateCcw } from 'lucide-react';
 import { Component, useCallback, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { errorMessage } from '../api/http';
 
 export function Loading() {
@@ -102,6 +103,22 @@ export function useToast() {
   ) : null;
 
   return { show, toast };
+}
+
+/**
+ * Pesan yang dibawa lewat navigasi: navigate(to, { state: { toast: 'Tersimpan' } }).
+ * Dipakai bila halaman asal ditutup setelah simpan (misalnya pindah dari "baru" ke halaman ubah).
+ */
+export function useFlashToast(show: (text: string) => void) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const flash = (location.state as { toast?: unknown } | null)?.toast;
+  useEffect(() => {
+    if (typeof flash !== 'string') return;
+    show(flash);
+    // Hapus pesan dari riwayat agar tidak muncul lagi saat halaman dimuat ulang.
+    void navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [flash, show, navigate, location.pathname, location.search]);
 }
 
 interface BoundaryState {

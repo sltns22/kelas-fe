@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ClipboardCheck,
   FileText,
+  Globe,
   House,
   KeyRound,
   LayoutGrid,
@@ -19,8 +20,9 @@ import {
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
-import { canTeach, isAdmin, isStaff, ROLE_LABEL, type Role } from '../features/auth/roles';
-import { useMe } from '../features/auth/useAuth';
+import { canManageSite, canTeach, isAdmin, isStaff, ROLE_LABEL, type Role } from '../features/auth/roles';
+import { useMeQuery } from '../features/auth/useAuth';
+import { Loading } from './feedback';
 import { BrandMark } from './BrandMark';
 import { Modal } from './Modal';
 import { Avatar } from './ui';
@@ -47,24 +49,40 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/rapor', label: 'Rapor', icon: FileText, group: 'Akademik', show: isStaff },
   { to: '/pengumuman', label: 'Pengumuman', icon: Bell, group: 'Layanan', show: () => true },
   { to: '/kelola', label: 'Kelola sekolah', icon: Settings, group: 'Kelola', show: isAdmin },
+  { to: '/situs', label: 'Situs web', icon: Globe, group: 'Kelola', show: canManageSite },
 ];
+
+/** Nama halaman turunan untuk remah roti, per menu. */
+const SUB_PAGES: Record<string, Record<string, string>> = {
+  '/situs': { beranda: 'Beranda dan kontak', halaman: 'Halaman', berita: 'Berita', kegiatan: 'Kegiatan', guru: 'Guru dan tendik', prestasi: 'Prestasi' },
+};
 
 const GROUPS: Group[] = ['Utama', 'Akademik', 'Layanan', 'Kelola'];
 const DOCK_SLOTS = 5;
-const DOCK_LABEL: Record<string, string> = { '/kelola': 'Kelola' };
+const DOCK_LABEL: Record<string, string> = { '/kelola': 'Kelola', '/situs': 'Situs' };
 
-/** Remah roti untuk bilah atas: kelompok menu, halaman, dan halaman turunan bila ada. */
-function useCrumbs(): { group?: string; page: string; pageTo?: string; detail?: string } {
+interface Crumb {
+  label: string;
+  to?: string;
+}
+
+/** Remah roti untuk bilah atas: kelompok menu, halaman, dan halaman turunan bila ada. Butir terakhir = halaman ini. */
+function useCrumbs(): { group?: string; trail: Crumb[] } {
   const { pathname } = useLocation();
-  const [, first = '', second] = pathname.split('/');
-  if (first === '') return { page: 'Beranda' };
+  const [, first = '', second, third] = pathname.split('/');
+  if (first === '') return { trail: [{ label: 'Beranda' }] };
   // Orang tua juga membuka rapor anak, tetapi tidak punya halaman daftar rapor.
-  if (first === 'rapor' && second) return { group: 'Akademik', page: 'Rapor siswa' };
+  if (first === 'rapor' && second) return { group: 'Akademik', trail: [{ label: 'Rapor siswa' }] };
   const item = NAV_ITEMS.find((n) => n.to === `/${first}`);
-  if (!item) return { page: 'KELAS' };
+  if (!item) return { trail: [{ label: 'KELAS' }] };
   // Kelompok yang isinya satu atau dua halaman utama tidak perlu disebut.
   const group = item.group === 'Akademik' || item.group === 'Layanan' ? item.group : undefined;
-  return second ? { group, page: item.label, pageTo: item.to, detail: 'Detail' } : { group, page: item.label };
+  if (!second) return { group, trail: [{ label: item.label }] };
+  const subLabel = SUB_PAGES[item.to]?.[second];
+  if (!subLabel) return { group, trail: [{ label: item.label, to: item.to }, { label: 'Detail' }] };
+  const subTo = `${item.to}/${second}`;
+  if (!third) return { group, trail: [{ label: item.label, to: item.to }, { label: subLabel }] };
+  return { group, trail: [{ label: item.label, to: item.to }, { label: subLabel, to: subTo }, { label: third === 'baru' ? 'Baru' : 'Ubah' }] };
 }
 
 function Brand({ schoolName }: { schoolName: string }) {
@@ -79,8 +97,17 @@ function Brand({ schoolName }: { schoolName: string }) {
   );
 }
 
+/**
+ * Saat keluar, data akun dihapus sebelum pindah ke halaman masuk selesai. Di jeda itu cangkang
+ * tampil kosong sebentar, bukan memanggil useMe() tanpa data (yang akan melempar galat).
+ */
 export function AppShell() {
-  const me = useMe();
+  const { data: me } = useMeQuery();
+  if (!me) return <Loading />;
+  return <Shell me={me} />;
+}
+
+function Shell({ me }: { me: NonNullable<ReturnType<typeof useMeQuery>['data']> }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const crumbs = useCrumbs();
@@ -116,17 +143,18 @@ export function AppShell() {
             <nav aria-label="Remah roti" className="breadcrumbs hidden min-w-0 flex-1 py-0 text-sm lg:block">
               <ul>
                 {crumbs.group && <li className="text-base-content/60">{crumbs.group}</li>}
-                {crumbs.detail && crumbs.pageTo ? (
-                  <>
-                    <li>
-                      <Link to={crumbs.pageTo} className="text-base-content/70">
-                        {crumbs.page}
+                {crumbs.trail.map((crumb, i) =>
+                  crumb.to && i < crumbs.trail.length - 1 ? (
+                    <li key={crumb.label}>
+                      <Link to={crumb.to} className="text-base-content/70">
+                        {crumb.label}
                       </Link>
                     </li>
-                    <li className="font-medium">{crumbs.detail}</li>
-                  </>
-                ) : (
-                  <li className="font-medium">{crumbs.page}</li>
+                  ) : (
+                    <li key={crumb.label} className="font-medium" aria-current="page">
+                      {crumb.label}
+                    </li>
+                  ),
                 )}
               </ul>
             </nav>

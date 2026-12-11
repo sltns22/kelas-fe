@@ -21,6 +21,11 @@ async function session(label, id, opts, fn) {
   const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
   page.on('pageerror', (err) => console.log(`[${label}] pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error' && !msg.text().includes('Failed to load resource')) console.log(`[${label}] console: ${msg.text().slice(0, 200)}`);
+  });
+  // Peringatan "tinggalkan halaman?" diterima agar pindah halaman tetap jalan.
+  page.on('dialog', (dialog) => void dialog.accept());
   if (id) {
     await page.goto(`${BASE}/masuk`);
     await page.locator('input[autocomplete="username"]').fill(id);
@@ -30,6 +35,8 @@ async function session(label, id, opts, fn) {
   }
   const shot = async (name, full = true) => {
     await page.waitForTimeout(600);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 0) console.log(`[${label}] ${name}: halaman melebar ${overflow}px (gulir samping)`);
     await page.screenshot({ path: `${OUT}/${label}-${name}.png`, fullPage: full });
   };
   try {
@@ -185,11 +192,90 @@ if (wanted('admin')) {
   });
 }
 
+// Menu Situs web. Hanya membaca dan membuka dialog; tidak menyimpan apa pun.
+async function siteFlow(page, shot, mobile) {
+  const p = page.__label;
+  await go(page, '/situs', 'Lengkapi website'); await shot('situs-ringkasan');
+  await go(page, '/situs/beranda', 'Bagian utama beranda'); await shot('situs-beranda');
+  await page.getByLabel('Email').fill('bukan-email');
+  await page.getByLabel('Judul besar').fill('Belajar gembira, tumbuh berkarakter dan berprestasi');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${p}-situs-beranda-ubah.png` });
+  await page.getByRole('button', { name: 'Batalkan' }).click({ timeout: 2000 }).catch(() => undefined);
+  await go(page, '/situs/halaman?h=visi-misi', 'Isi halaman'); await shot('situs-halaman');
+  if (mobile) {
+    await page.getByRole('button', { name: 'Pratinjau' }).click();
+    await page.waitForTimeout(300);
+    await shot('situs-halaman-pratinjau');
+  }
+  await go(page, '/situs/berita', 'Tulis berita'); await page.locator('ul[aria-label="Daftar berita"] li').first().waitFor(); await shot('situs-berita');
+  await page.locator('ul[aria-label="Daftar berita"] a').first().click();
+  await page.getByRole('heading', { name: 'Ubah berita' }).waitFor(); await shot('situs-berita-ubah');
+  await page.getByRole('button', { name: /Ganti|Pilih gambar/ }).first().click();
+  await page.getByRole('dialog').getByText('Unggah gambar baru').waitFor();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/${p}-situs-pemilih-gambar.png` });
+  await page.keyboard.press('Escape');
+  await go(page, '/situs/berita/baru', 'Tulis berita'); await shot('situs-berita-baru');
+  await go(page, '/situs/kegiatan', 'Buat album'); await page.locator('main ul li').first().waitFor(); await shot('situs-kegiatan');
+  await page.locator('main ul li a').first().click();
+  await page.getByRole('heading', { name: 'Ubah album' }).waitFor(); await page.waitForTimeout(800); await shot('situs-album');
+  await go(page, '/situs/guru', 'Tambah profil'); await shot('situs-guru');
+  await page.getByRole('button', { name: /Ubah / }).first().click();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/${p}-situs-guru-dialog.png` });
+  await page.keyboard.press('Escape');
+  await go(page, '/situs/prestasi', 'Tambah prestasi'); await shot('situs-prestasi');
+}
+
+if (wanted('situs')) {
+  for (const [prefix, opts] of [['w', WIDE], ['d', DESKTOP], ['m', MOBILE]]) {
+    await session(`${prefix}-situs`, 'admin', opts, async (page, shot) => {
+      page.__label = `${prefix}-situs`;
+      await siteFlow(page, shot, prefix === 'm');
+    });
+  }
+}
+
+// Keadaan khusus menu Situs web lewat balasan API tiruan: kosong, galat, memuat, dan nama panjang.
+if (wanted('situs-keadaan')) {
+  for (const [prefix, opts] of [['d', DESKTOP], ['m', MOBILE]]) {
+    await session(`${prefix}-keadaan`, 'admin', opts, async (page, shot) => {
+      const empty = (path) => page.route(`**/api/admin/site/${path}`, (r) => r.fulfill({ json: [] }));
+      await empty('posts'); await empty('albums'); await empty('staff'); await empty('achievements');
+      await go(page, '/situs/berita', 'Belum ada berita'); await shot('kosong-berita');
+      await go(page, '/situs/kegiatan', 'Belum ada album'); await shot('kosong-kegiatan');
+      await go(page, '/situs/guru', 'Belum ada profil'); await shot('kosong-guru');
+      await go(page, '/situs/prestasi', 'Belum ada prestasi'); await shot('kosong-prestasi');
+      await page.unrouteAll();
+      await page.route('**/api/admin/site/posts', (r) => r.fulfill({ status: 500, json: { error: { code: 'INTERNAL', message: 'Server sedang bermasalah. Coba lagi beberapa saat lagi.' } } }));
+      await go(page, '/situs/berita', 'Server sedang bermasalah'); await shot('galat-berita');
+      await page.unrouteAll();
+      await page.route('**/api/admin/site/albums', async (r) => { await new Promise((res) => setTimeout(res, 4000)); await r.continue(); });
+      await page.goto(`${BASE}/situs/kegiatan`); await page.waitForTimeout(700);
+      await page.screenshot({ path: `${OUT}/${prefix}-keadaan-memuat-kegiatan.png` });
+      await page.unrouteAll();
+      const long = 'Peringatan Hari Pendidikan Nasional dan Pentas Seni Akhir Semester Bersama Seluruh Warga Sekolah dan Orang Tua Murid';
+      await page.route('**/api/admin/site/posts', async (r) => {
+        const res = await r.fetch(); const items = await res.json();
+        await r.fulfill({ json: items.map((p, i) => (i < 2 ? { ...p, title: `${long} ${i + 1}`, excerpt: `${long}. ${long}.` } : p)) });
+      });
+      await page.route('**/api/admin/site/staff', async (r) => {
+        const res = await r.fetch(); const items = await res.json();
+        await r.fulfill({ json: items.map((s, i) => (i === 0 ? { ...s, name: 'Dra. Hj. Siti Nurhalimah Kusumawardhani, S.Pd., M.Pd.', position: 'Kepala Sekolah merangkap Guru Kelas 6' } : s)) });
+      });
+      await go(page, '/situs/berita', 'Peringatan Hari'); await shot('panjang-berita');
+      await go(page, '/situs/guru', 'Siti Nurhalimah'); await shot('panjang-guru');
+    });
+  }
+}
+
 if (wanted('kepsek')) {
   await session('d-kepsek', 'kepsek', DESKTOP, async (page, shot) => {
     await page.getByText('Kehadiran hari ini').first().waitFor();
     await shot('beranda');
     await go(page, '/izin', 'Cahyo'); await shot('izin');
+    await go(page, '/situs', 'Lengkapi website'); await shot('situs');
   });
 }
 

@@ -13,6 +13,8 @@ const results = [];
 const consoleProblems = [];
 
 function watch(page, label) {
+  // Peringatan "tinggalkan halaman?" (perubahan belum disimpan) diterima agar langkah berikutnya tetap jalan.
+  page.on('dialog', (dialog) => void dialog.accept());
   page.on('pageerror', (err) => consoleProblems.push(`[${label}] pageerror: ${err.message}`));
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
@@ -136,6 +138,17 @@ const toast = (page, text) => page.getByRole('status').filter({ hasText: text })
     await page.goto(`${BASE}/kelola`);
     await page.getByRole('alert').filter({ hasText: 'Tidak ada akses' }).waitFor({ timeout: 8000 });
   });
+
+  await step('guru: tanpa menu Situs web dan ditolak di /situs', page, async () => {
+    await page.goto(`${BASE}/`);
+    await page.getByRole('navigation', { name: 'Menu utama' }).getByRole('link', { name: 'Beranda' }).waitFor();
+    const links = await page.getByRole('link', { name: 'Situs web' }).count();
+    if (links !== 0) throw new Error('menu Situs web terlihat oleh guru');
+    await page.goto(`${BASE}/situs`);
+    await page.getByRole('alert').filter({ hasText: 'Tidak ada akses' }).waitFor({ timeout: 8000 });
+    const api = await page.request.get(`${BASE}/api/admin/site/settings`);
+    if (api.status() !== 403) throw new Error(`API situs untuk guru membalas ${api.status()}, bukan 403`);
+  });
   await ctx.close();
 }
 
@@ -251,6 +264,69 @@ let newPassword = '';
     await dialog.getByLabel('Jam selesai').fill('08:30');
     await dialog.getByRole('button', { name: 'Simpan' }).click();
     await dialog.getByRole('alert').waitFor();
+  });
+
+  const tagline = `Tagline uji ${Date.now()}`;
+  await step('situs: buka menu Situs web dan ubah tagline', page, async () => {
+    await page.goto(`${BASE}/`);
+    await page.getByRole('navigation', { name: 'Menu utama' }).getByRole('link', { name: 'Situs web' }).click();
+    await page.getByText('Lengkapi website').waitFor();
+    await page.getByRole('navigation', { name: 'Bagian situs web' }).getByRole('link', { name: 'Beranda dan kontak' }).click();
+    await page.getByLabel('Tagline').fill(tagline);
+    await page.getByText('1 perubahan').waitFor();
+    await page.getByRole('button', { name: 'Simpan', exact: true }).click();
+    await toast(page, 'Pengaturan website tersimpan');
+    const pub = await (await page.request.get(`${BASE}/api/public/schools/sd-negeri-demo`)).json();
+    if (pub.settings?.tagline !== tagline) throw new Error('tagline baru tidak muncul di API publik');
+  });
+
+  const postTitle = `Berita uji ${Date.now()}`;
+  await step('situs: tulis berita, unggah sampul, terbitkan', page, async () => {
+    await page.goto(`${BASE}/situs/berita`);
+    await page.getByRole('link', { name: /Tulis berita/ }).first().click();
+    await page.getByLabel('Judul', { exact: true }).fill(postTitle);
+    await page.getByLabel('Ringkasan').fill('Ringkasan berita dari uji otomatis.');
+    await page.getByLabel('Isi berita').fill('## Kegiatan\nParagraf pertama.\n\n- Butir satu\n- Butir dua');
+    // Pratinjau langsung menampilkan judul bagian dan butir daftar.
+    await page.getByRole('button', { name: 'Pratinjau' }).click();
+    await page.getByRole('region', { name: 'Pratinjau' }).getByRole('heading', { name: 'Kegiatan' }).waitFor();
+    await page.getByRole('region', { name: 'Pratinjau' }).getByText('Butir dua').waitFor();
+    await page.getByRole('button', { name: 'Pilih gambar' }).click();
+    const dialog = page.getByRole('dialog', { name: /Sampul/ });
+    // PNG kecil dibuat di dalam skrip lewat kanvas, lalu dikirim sebagai berkas.
+    const dataUrl = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#2e58bc';
+      ctx.fillRect(0, 0, 640, 360);
+      ctx.fillStyle = '#8be3cb';
+      ctx.fillRect(220, 90, 200, 180);
+      return canvas.toDataURL('image/png');
+    });
+    const png = Buffer.from(dataUrl.split(',')[1], 'base64');
+    await dialog.locator('input[type="file"]').setInputFiles({ name: 'sampul-uji.png', mimeType: 'image/png', buffer: png });
+    await dialog.getByText('Selesai').waitFor({ timeout: 15000 });
+    await dialog.getByRole('textbox', { name: 'Teks alternatif' }).fill('Kotak hijau di atas latar biru (gambar uji)');
+    await dialog.getByRole('button', { name: 'Pakai gambar ini' }).click();
+    await page.getByText('Teks alternatif: Kotak hijau').waitFor();
+    await page.getByRole('button', { name: 'Terbitkan' }).click();
+    await toast(page, 'Berita diterbitkan');
+    await page.getByRole('heading', { name: 'Ubah berita' }).waitFor();
+    await page.screenshot({ path: `${SHOTS}/admin-situs-berita.png` });
+  });
+
+  await step('situs: berita dan sampulnya ada di API publik', page, async () => {
+    const list = await (await page.request.get(`${BASE}/api/public/schools/sd-negeri-demo/posts`)).json();
+    const post = list.items.find((p) => p.title === postTitle);
+    if (!post) throw new Error('berita baru tidak ada di API publik');
+    if (!post.cover?.id) throw new Error('berita baru tanpa sampul');
+    if (post.cover.alt !== 'Kotak hijau di atas latar biru (gambar uji)') throw new Error(`teks alternatif salah: ${post.cover.alt}`);
+    const image = await page.request.get(`${BASE}/api/public/media/${post.cover.id}`);
+    if (image.status() !== 200) throw new Error(`gambar publik membalas ${image.status()}`);
+    const type = image.headers()['content-type'] ?? '';
+    if (!/^image\/(webp|jpeg)$/.test(type)) throw new Error(`gambar tidak diperkecil ke WebP/JPEG: ${type}`);
   });
 
   await step('admin: keluar', page, async () => {

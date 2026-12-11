@@ -19,6 +19,8 @@ export const canPublishReports = (roles: Roles) =>
   has(roles, ['school_admin', 'principal', 'homeroom_teacher']);
 export const canWriteReportNote = (roles: Roles) => has(roles, ['school_admin', 'homeroom_teacher']);
 export const canAnnounce = (roles: Roles) => has(roles, ['school_admin', 'principal']);
+/** Izin site:manage di server: mengubah isi website sekolah. */
+export const canManageSite = (roles: Roles) => has(roles, ['school_admin', 'principal']);
 
 export const ROLE_LABEL: Record<Role, string> = {
   school_admin: 'Admin sekolah',
