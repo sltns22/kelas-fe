@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
+import { BrandMark } from '../../components/BrandMark';
 import { ErrorAlert } from '../../components/feedback';
 import { Field } from '../../components/ui';
 import { ME_KEY, useMeQuery } from './useAuth';
@@ -50,7 +51,7 @@ export function LoginPage() {
         <div aria-hidden="true" className="bg-primary-content/5 absolute -top-32 -right-32 size-[28rem] rounded-full" />
         <div aria-hidden="true" className="bg-primary-content/5 absolute -bottom-40 -left-24 size-[32rem] rounded-full" />
         <div className="relative flex items-center gap-3">
-          <img src="/icon-192.png" alt="" width={48} height={48} className="ring-primary-content/20 size-12 rounded-xl ring-2" />
+          <BrandMark size={48} className="ring-primary-content/25 rounded-[11px] ring-2" />
           <div className="leading-tight">
             <p className="text-xl font-bold tracking-tight">KELAS</p>
             <p className="text-primary-content/80 text-sm">Kelola Layanan dan Akademik Sekolah</p>
@@ -79,7 +80,7 @@ export function LoginPage() {
       <main className="flex flex-col items-center justify-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <img src="/icon-192.png" alt="" width={48} height={48} className="size-12 rounded-xl shadow-sm" />
+            <BrandMark size={48} />
             <div className="leading-tight">
               <p className="text-xl font-bold tracking-tight">KELAS</p>
               <p className="text-base-content/70 text-sm">Kelola Layanan dan Akademik Sekolah</p>

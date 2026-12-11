@@ -11,6 +11,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "e2e": "node e2e/run.mjs",
+    "icons": "node scripts/render-icons.mjs",
     "api:types": "openapi-typescript ../kelas-backend/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {

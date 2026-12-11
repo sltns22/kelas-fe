@@ -21,6 +21,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { api } from '../api/client';
 import { canTeach, isAdmin, isStaff, ROLE_LABEL, type Role } from '../features/auth/roles';
 import { useMe } from '../features/auth/useAuth';
+import { BrandMark } from './BrandMark';
 import { Modal } from './Modal';
 import { Avatar } from './ui';
 
@@ -69,7 +70,7 @@ function useCrumbs(): { group?: string; page: string; pageTo?: string; detail?: 
 function Brand({ schoolName }: { schoolName: string }) {
   return (
     <Link to="/" className="flex min-w-0 items-center gap-3 rounded-field">
-      <img src="/icon-192.png" alt="" width={40} height={40} className="size-10 shrink-0 rounded-xl shadow-sm" />
+      <BrandMark size={40} />
       <span className="min-w-0 leading-tight">
         <span className="block text-lg font-bold tracking-tight">KELAS</span>
         <span className="text-base-content/70 block truncate text-sm">{schoolName}</span>

@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { api } from '../../api/client';
 import { unwrap } from '../../api/http';
+import { BrandMark } from '../../components/BrandMark';
 import { ErrorAlert } from '../../components/feedback';
 import { Field } from '../../components/ui';
 import { ME_KEY, useMe } from './useAuth';
@@ -44,7 +45,7 @@ export function ChangePasswordPage() {
     <main className="bg-base-200 flex min-h-dvh flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-3">
-          <img src="/icon-192.png" alt="" width={40} height={40} className="size-10 rounded-xl shadow-sm" />
+          <BrandMark size={40} />
           <div className="leading-tight">
             <p className="text-lg font-bold tracking-tight">KELAS</p>
             <p className="text-base-content/70 text-sm">{me.schoolName}</p>

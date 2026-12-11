@@ -2,7 +2,7 @@
 // - Data dari /api/ TIDAK PERNAH disimpan. Nilai, rapor, dan data siswa selalu diambil dari server.
 // - Yang disimpan hanya berkas aplikasi (/assets/ yang namanya berisi hash) dan halaman offline.
 // - Halaman dibuka dari jaringan dulu. Bila putus, tampil halaman offline.
-const CACHE = 'kelas-shell-v1';
+const CACHE = 'kelas-shell-v2';
 const SHELL = ['/offline.html', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
